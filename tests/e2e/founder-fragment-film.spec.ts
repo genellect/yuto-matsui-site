@@ -58,7 +58,13 @@ test("JP film is landscape-only and Original retains every photo and control", a
       else await expect(toggle).toBeHidden();
       await expect(film).toBeHidden();
       await expect(canvas).toHaveCount(0);
-      if (width <= 700) await expect(page.locator("[data-mobile-fragment-film]")).toHaveAttribute("data-ready", "true");
+      if (width <= 700) {
+        // Like the wide branch, bring the reel near the viewport first: it starts only within 240px of it,
+        // and the sections above it decide where a resize leaves the scroll position.
+        const mobileFilm = page.locator("[data-mobile-fragment-film]");
+        await mobileFilm.scrollIntoViewIfNeeded();
+        await expect(mobileFilm).toHaveAttribute("data-ready", "true");
+      }
       else await expect(width <= 900 ? page.getByLabel("FRAGMENTS photo reel", { exact: true }) : original).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
