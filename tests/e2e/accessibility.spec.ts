@@ -52,6 +52,14 @@ for (const route of routes) for (const layout of layouts) {
     // Scroll once through the page so content revealed on scroll is in its final state.
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     for (let y = 0; y < height; y += 600) { await page.evaluate((top) => scrollTo(0, top), y); await page.waitForTimeout(100); }
+    // The 3D photo film reports ready (and shows its controls) only after its photos load while it is
+    // on screen, which a 100ms pass may or may not allow. Bring it into view and wait, so its final state
+    // is what gets checked rather than how fast the photos happened to load.
+    const film = page.locator('[data-fragment-film]');
+    if (await film.count() && await film.isVisible()) {
+      await film.scrollIntoViewIfNeeded();
+      await expect(film).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+    }
     await page.evaluate(() => scrollTo(0, 0));
     await page.waitForLoadState('networkidle');
 

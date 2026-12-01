@@ -549,15 +549,15 @@
 .credentials,
 .experience { padding: clamp(84px, 8vw, 126px) 0; }
 
-/* Expertise continues the hero's paper and grid, then clears to white. Behind the photos a single
-   soft band of the three field colours gives the row its light; everything else stays white and quiet. */
+/* Expertise picks up the hero's paper and grid only at its top edge, then clears to plain white,
+   so the photos sit on clean space. One soft, colourless light above the photo row is the only glow. */
 .expertise {
   position: relative;
   isolation: isolate;
   padding-block: clamp(72px, 6.875vw, 104px);
   overflow: hidden;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.7) 46%, #fff 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #fff 30%),
     linear-gradient(rgba(56, 105, 156, 0.045) 1px, transparent 1px),
     linear-gradient(90deg, rgba(56, 105, 156, 0.045) 1px, transparent 1px),
     #f7fbff;
@@ -566,18 +566,14 @@
 
 .expertise::before {
   position: absolute;
-  top: 30%;
-  left: -6%;
+  top: 8%;
+  left: 50%;
   z-index: -1;
-  width: 112%;
-  height: 46%;
+  width: min(1400px, 120%);
+  height: 70%;
   content: "";
-  border-radius: 50%;
-  background: linear-gradient(100deg,
-    rgba(56, 167, 127, 0.22) 6%,
-    rgba(77, 114, 237, 0.2) 50%,
-    rgba(210, 138, 56, 0.18) 94%);
-  filter: blur(64px);
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(104, 150, 200, 0.1), rgba(104, 150, 200, 0) 72%);
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -632,8 +628,8 @@
 .fieldCard[data-accent="ai"] { --field-accent: var(--ai); --field-accent-ink: #3458bd; }
 .fieldCard[data-accent="integration"] { --field-accent: var(--education); --field-accent-ink: #8d5922; }
 
-/* The photo becomes a thick slab: the shared depth frame at 28px, its sides tinted with the
-   field colour and lit from the top-left, and a coloured contact shadow beneath it. */
+/* The photo is a slab of one neutral material: the shared depth frame at 18px, its sides lit from
+   the top-left, a 1px highlight on the top edge, and a colourless two-layer shadow (contact + float). */
 .fieldImage {
   position: relative;
   aspect-ratio: 16 / 11;
@@ -641,13 +637,13 @@
   border-radius: 3px;
   background: #e6eef3;
   box-shadow:
-    0 34px 46px -30px color-mix(in srgb, var(--field-accent), transparent 30%),
-    0 18px 40px -16px rgba(20, 44, 66, 0.16);
+    0 2px 4px rgba(16, 36, 53, 0.08),
+    0 28px 48px -24px rgba(16, 36, 53, 0.22);
 }
 
 .fieldCard .fieldImage[data-depth-visual] {
-  --frame-depth: 28px;
-  --frame-edge: color-mix(in srgb, var(--field-accent) 18%, #eef3f7);
+  --frame-depth: 18px;
+  --frame-edge: #e7edf2;
 }
 
 .fieldCard .fieldImage [data-depth-geometry] {
@@ -656,15 +652,11 @@
 }
 
 .fieldCard .fieldImage [data-depth-face="right"] {
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--field-accent) 26%, #f4f8fb),
-    color-mix(in srgb, var(--field-accent) 40%, #b9c6d1));
+  background: linear-gradient(180deg, #f3f6f9, #d6dee6);
 }
 
 .fieldCard .fieldImage [data-depth-face="bottom"] {
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--field-accent) 30%, #d9e3ea),
-    color-mix(in srgb, var(--field-accent) 44%, #a9b7c3));
+  background: linear-gradient(90deg, #e4eaf0, #cbd5de);
 }
 
 .fieldImage img { object-fit: cover; }
@@ -677,9 +669,8 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 34%),
-    linear-gradient(180deg, transparent 68%, rgba(5, 15, 25, 0.36));
+  border-top: 1px solid rgba(255, 255, 255, 0.55);
+  background: linear-gradient(180deg, transparent 68%, rgba(5, 15, 25, 0.36));
 }
 
 .fieldNumber {
@@ -2656,8 +2647,8 @@
   .interfaceGraphic { bottom: 20px; opacity: 0.32; transform: scale(0.76); transform-origin: right bottom; }
 
   .fieldGrid { grid-template-columns: 1fr; row-gap: 56px; max-width: 560px; margin-inline: auto; }
-  .fieldCard .fieldImage[data-depth-visual] { --frame-depth: 20px; }
-  .expertise::before { top: 12%; left: -30%; width: 160%; height: 76%; filter: blur(56px); }
+  .fieldCard .fieldImage[data-depth-visual] { --frame-depth: 14px; }
+  .expertise::before { top: 4%; height: 92%; width: 180%; }
   .offHoursGrid { grid-template-columns: 1fr; gap: 52px; }
 
   .storyShell { grid-template-columns: 1fr; }
