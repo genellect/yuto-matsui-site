@@ -134,22 +134,22 @@ export default function FounderPage() {
             <header className={styles.compactHeading} data-reveal>
               <h2 id="expertise-title">{pageCopy.expertiseTitle}</h2>
             </header>
-            <div className={styles.fieldGrid}>
+            {/* One ordered path: research, then building, then putting it to work. */}
+            <ol className={styles.fieldPath} data-reveal>
               {fields.map((field) => (
-                <DepthCard key={field.id} depth="expertise" className={styles.fieldCard} data-accent={field.accent}>
-                  <DepthVisual className={styles.fieldImage} data-depth-layer="image">
-                    <Image decoding="sync" loading="eager" src={field.image} alt={field.alt} fill sizes="(min-width: 1100px) 438px, (min-width: 901px) 43vw, (min-width: 641px) 552px, 86vw" />
-                    <div className={styles.fieldOverlay} aria-hidden="true" />
-                    <span className={styles.fieldNumber}>{field.id}</span>
-                  </DepthVisual>
-                  <div className={styles.fieldCopy} data-depth-layer="copy">
-                    <p>{field.english}</p>
+                <li key={field.id} className={styles.fieldStage} data-accent={field.accent}>
+                  <div className={styles.fieldImage}>
+                    <Image decoding="sync" loading="eager" src={field.image} alt={field.alt} fill sizes="(min-width: 1300px) 412px, (min-width: 901px) 31vw, (min-width: 641px) 560px, 86vw" />
+                  </div>
+                  <span className={styles.fieldRail} aria-hidden="true"><span /></span>
+                  <div className={styles.fieldCopy}>
+                    <p><span>{field.id}</span>{field.english}</p>
                     <h3>{field.title}</h3>
                     <span>{field.description}</span>
                   </div>
-                </DepthCard>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </section>
 
@@ -326,7 +326,7 @@ export default function FounderPage() {
         </div>
         <details className={styles.credits}>
           <summary>{pageCopy.credits}</summary>
-          <p>{pageCopy.creditsLifeScience}<a href="https://unsplash.com/photos/white-and-black-microscope-5HbxyB0_DBg" target="_blank" rel="noopener noreferrer">{pageCopy.creditJaronNix}</a>{pageCopy.creditsSoftware}<a href="https://unsplash.com/photos/code-appears-on-a-computer-screen-XG5q_aosoPo" target="_blank" rel="noopener noreferrer">{pageCopy.creditRobWingate}</a>{pageCopy.creditsPersonalAndDevelopment}<a href="https://www.pexels.com/photo/monitor-displaying-lines-of-code-6424583/" target="_blank" rel="noopener noreferrer">{pageCopy.creditNemuelSereti}</a>{pageCopy.creditsEducation}<a href="https://unsplash.com/photos/empty-lecture-hall-with-tiered-seating-and-projector-screen-L5GTAFIeKNA" target="_blank" rel="noopener noreferrer">{pageCopy.creditFabioSasso}</a>{pageCopy.creditsManifestoAndDrive}<a href="https://unsplash.com/photos/a-car-drives-along-a-scenic-mountain-road-e6XJTEz5SfA" target="_blank" rel="noopener noreferrer">{pageCopy.creditZixplore}</a>{pageCopy.creditsShogi}<a href="https://commons.wikimedia.org/wiki/File:Hulic_Shogi-kaikan_Sendagaya_Building_entrance_2024-09-12.jpg" target="_blank" rel="noopener noreferrer">{pageCopy.creditAsanagi}</a>{pageCopy.creditsDna}<a href="https://unsplash.com/photos/gray-laboratory-machine-to8o0bqOA6Q" target="_blank" rel="noopener noreferrer">{pageCopy.creditNci}</a>{pageCopy.creditsMicroscopy}<a href="https://unsplash.com/photos/white-and-black-microscope-on-white-surface-JdtUKqGdqw8" target="_blank" rel="noopener noreferrer">{pageCopy.creditPawel}</a>{pageCopy.creditsPipetting}<a href="https://unsplash.com/photos/person-using-pipette-in-laboratory-wDxFn_dBEC0" target="_blank" rel="noopener noreferrer">{pageCopy.creditCdc}</a>{pageCopy.creditsTerminal}<a href="https://unsplash.com/photos/computer-screen-displaying-code-and-terminal-prompts-N4pwMINNNL8" target="_blank" rel="noopener noreferrer">{pageCopy.creditBernd}</a>{pageCopy.creditsAnalysis}<a href="https://unsplash.com/photos/laptop-screen-displaying-code-and-data-charts-GQOylIn892U" target="_blank" rel="noopener noreferrer">{pageCopy.creditDaniil}</a>{pageCopy.creditsServers}<a href="https://unsplash.com/photos/a-rack-of-servers-in-a-server-room-2JJ3wBHu4_0" target="_blank" rel="noopener noreferrer">{pageCopy.creditKevin}</a>{pageCopy.creditsMicrofluidics}<a href="https://www.oist.jp/image/photograph-microfluidic-devices-microbionanofluidics-unit" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsWafer}<a href="https://www.oist.jp/image/silicon-wafer-deposition-chamber-oist-engineering-section" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsPersonal}</p>
+          <p>{pageCopy.creditsLifeScience}<a href="https://unsplash.com/photos/white-and-black-microscope-5HbxyB0_DBg" target="_blank" rel="noopener noreferrer">{pageCopy.creditJaronNix}</a>{pageCopy.creditsSoftware}<a href="https://unsplash.com/photos/code-appears-on-a-computer-screen-XG5q_aosoPo" target="_blank" rel="noopener noreferrer">{pageCopy.creditRobWingate}</a>{pageCopy.creditsIntegration}<a href="https://unsplash.com/photos/abstract-blue-light-streaks-on-a-dark-background-dOYVMySdXd0" target="_blank" rel="noopener noreferrer">{pageCopy.creditCanxiongQiu}</a>{pageCopy.creditsPersonalAndDevelopment}<a href="https://www.pexels.com/photo/monitor-displaying-lines-of-code-6424583/" target="_blank" rel="noopener noreferrer">{pageCopy.creditNemuelSereti}</a>{pageCopy.creditsEducation}<a href="https://unsplash.com/photos/empty-lecture-hall-with-tiered-seating-and-projector-screen-L5GTAFIeKNA" target="_blank" rel="noopener noreferrer">{pageCopy.creditFabioSasso}</a>{pageCopy.creditsManifestoAndDrive}<a href="https://unsplash.com/photos/a-car-drives-along-a-scenic-mountain-road-e6XJTEz5SfA" target="_blank" rel="noopener noreferrer">{pageCopy.creditZixplore}</a>{pageCopy.creditsShogi}<a href="https://commons.wikimedia.org/wiki/File:Hulic_Shogi-kaikan_Sendagaya_Building_entrance_2024-09-12.jpg" target="_blank" rel="noopener noreferrer">{pageCopy.creditAsanagi}</a>{pageCopy.creditsDna}<a href="https://unsplash.com/photos/gray-laboratory-machine-to8o0bqOA6Q" target="_blank" rel="noopener noreferrer">{pageCopy.creditNci}</a>{pageCopy.creditsMicroscopy}<a href="https://unsplash.com/photos/white-and-black-microscope-on-white-surface-JdtUKqGdqw8" target="_blank" rel="noopener noreferrer">{pageCopy.creditPawel}</a>{pageCopy.creditsPipetting}<a href="https://unsplash.com/photos/person-using-pipette-in-laboratory-wDxFn_dBEC0" target="_blank" rel="noopener noreferrer">{pageCopy.creditCdc}</a>{pageCopy.creditsTerminal}<a href="https://unsplash.com/photos/computer-screen-displaying-code-and-terminal-prompts-N4pwMINNNL8" target="_blank" rel="noopener noreferrer">{pageCopy.creditBernd}</a>{pageCopy.creditsAnalysis}<a href="https://unsplash.com/photos/laptop-screen-displaying-code-and-data-charts-GQOylIn892U" target="_blank" rel="noopener noreferrer">{pageCopy.creditDaniil}</a>{pageCopy.creditsServers}<a href="https://unsplash.com/photos/a-rack-of-servers-in-a-server-room-2JJ3wBHu4_0" target="_blank" rel="noopener noreferrer">{pageCopy.creditKevin}</a>{pageCopy.creditsMicrofluidics}<a href="https://www.oist.jp/image/photograph-microfluidic-devices-microbionanofluidics-unit" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsWafer}<a href="https://www.oist.jp/image/silicon-wafer-deposition-chamber-oist-engineering-section" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsPersonal}</p>
         </details>
         <p className={styles.copyright}>{pageCopy.copyright}</p>
       </footer>

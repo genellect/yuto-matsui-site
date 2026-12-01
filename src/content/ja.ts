@@ -46,12 +46,21 @@ export const fields = [
   },
   {
     id: "02",
-    title: "AIネイティブ開発",
-    english: "AI-Native Development",
-    description: "AIとともに、一人が設計・実装できるシステムの規模を広げる。",
+    title: "システム開発",
+    english: "Software Engineering",
+    description: "要件定義から実装まで、責任の切れ目をつくらない。",
     image: "/images/founder-portfolio/source/software-development-unsplash.jpg",
     alt: "ソースコードを表示したPCの開発環境",
     accent: "ai"
+  },
+  {
+    id: "03",
+    title: "AIインテグレーション",
+    english: "AI Integration",
+    description: "AIを試作で終わらせず、現場で使われる仕組みにする。",
+    image: "/images/founder-portfolio/source/ai-abstract-unsplash.jpg",
+    alt: "暗い背景を流れる青い光の筋",
+    accent: "integration"
   }
 ] as const;
 
@@ -540,6 +549,8 @@ export const pageCopy = {
   "creditJaronNix": "Jaron Nix / Unsplash",
   "creditsSoftware": " · Software development: ",
   "creditRobWingate": "Rob Wingate / Unsplash",
+  "creditsIntegration": " · AI integration: ",
+  "creditCanxiongQiu": "灿雄 邱 / Unsplash",
   "creditsPersonalAndDevelopment": " · Education portrait: Yuto Matsui / personal archive · Experience — Life science: Yuto Matsui / personal archive · Experience — Development: ",
   "creditNemuelSereti": "Nemuel Sereti / Pexels",
   "creditsEducation": " · Experience — Education: ",
