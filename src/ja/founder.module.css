@@ -549,12 +549,22 @@
 .credentials,
 .experience { padding: clamp(84px, 8vw, 126px) 0; }
 
+/* Expertise continues the hero's sheet: the same 44px grid and paper, fading to white
+   before FRAGMENTS, with a faint light behind each field in that field's colour. */
 .expertise {
   position: relative;
-  background: #fff;
+  padding-block: clamp(72px, 6.875vw, 104px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 62%, #fff 100%),
+    radial-gradient(ellipse 30% 46% at 17% 62%, rgba(56, 167, 127, 0.07), transparent 70%),
+    radial-gradient(ellipse 30% 46% at 50% 62%, rgba(77, 114, 237, 0.06), transparent 70%),
+    radial-gradient(ellipse 30% 46% at 83% 62%, rgba(210, 138, 56, 0.06), transparent 70%),
+    linear-gradient(rgba(56, 105, 156, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 105, 156, 0.045) 1px, transparent 1px),
+    #f7fbff;
+  background-size: auto, auto, auto, auto, 44px 44px, 44px 44px, auto;
 }
 
-.expertise::before,
 .products::before {
   position: absolute;
   top: 0;
@@ -584,93 +594,125 @@
   line-height: 1.1;
 }
 
-/* Expertise: three instruments on a descending stair — research, then systems, then integration.
-   Built only from the page's own parts: the depth-framed photo (Off hours), the accent rule
-   (Experience), the 01–03 marker on the photo. Spacing runs on a 4px step. */
+/* Expertise cards. Size budget at 1280x720: the whole section fits one screen (<= 740px).
+   Card title stays below the hero statement (21.76px); h2 : h3 is about 1.8 as before.
+   Spacing uses 4px steps only: 8 12 16 24 32 56. */
+.expertise .compactHeading { margin-bottom: 24px; }
+
+.fieldBranches {
+  display: block;
+  width: 100%;
+  height: 56px;
+  overflow: visible;
+}
+
+.fieldBranches path {
+  fill: none;
+  stroke-width: 1.2;
+  opacity: 0.62;
+  vector-effect: non-scaling-stroke;
+}
+
+:global(.js.reveal-ready) .fieldBranches[data-reveal] { transform: none; }
+:global(.js.reveal-ready) .fieldBranches[data-reveal] path {
+  /* Dash lengths are in screen pixels because the stroke does not scale; 1400px exceeds the longest branch. */
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  transition: stroke-dashoffset 1.45s ease 120ms;
+}
+:global(.js.reveal-ready) .fieldBranches[data-reveal]:global(.is-visible) path { stroke-dashoffset: 0; }
+
 .fieldGrid {
-  --field-step: 56px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  column-gap: clamp(24px, 2.6vw, 40px);
+  gap: 24px;
 }
 
 .fieldCard {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.fieldCard:nth-child(2) { margin-top: var(--field-step); }
-.fieldCard:nth-child(3) { margin-top: calc(var(--field-step) * 2); }
+.fieldCard[data-accent="bio"] { --field-accent: var(--bio); --field-accent-ink: #24775d; }
+.fieldCard[data-accent="ai"] { --field-accent: var(--ai); --field-accent-ink: #3458bd; }
+.fieldCard[data-accent="integration"] { --field-accent: var(--education); --field-accent-ink: #8d5922; }
+
+/* Where each branch lands: the same node the hero draws, in the field's colour. */
+.fieldNode {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 3;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--field-accent);
+  box-shadow: 0 0 0 3px #f7fbff;
+}
 
 .fieldImage {
   position: relative;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 16 / 11;
   flex-shrink: 0;
-  border-radius: 4px;
-  background: #142434;
+  border-radius: 3px;
+  background: #e6eef3;
 }
 
 .fieldImage img { object-fit: cover; }
 
-.fieldCard[data-accent="bio"] .fieldImage img { object-position: 46% 50%; }
-.fieldCard[data-accent="ai"] .fieldImage img { object-position: 62% 50%; }
-.fieldCard[data-accent="integration"] .fieldImage img { object-position: 52% 50%; }
+.fieldCard[data-accent="bio"] .fieldImage img { object-position: 50% 46%; }
+.fieldCard[data-accent="ai"] .fieldImage img { object-position: 54% 50%; }
+.fieldCard[data-accent="integration"] .fieldImage img { object-position: 56% 50%; }
 
 .fieldOverlay {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(180deg, transparent 64%, rgba(5, 15, 25, 0.42));
+  background: linear-gradient(180deg, transparent 68%, rgba(5, 15, 25, 0.36));
 }
 
 .fieldNumber {
   position: absolute;
-  right: 16px;
-  bottom: 14px;
+  right: 12px;
+  bottom: 10px;
   z-index: 2;
   color: #fff;
-  font-size: 0.66rem;
+  font-size: 0.61rem;
   font-weight: 850;
   letter-spacing: 0.16em;
 }
 
-.fieldCopy {
-  padding: 32px 4px 0;
-}
-
-.fieldCard[data-accent="bio"] { --field-accent: var(--bio); --field-accent-ink: #24775d; }
-.fieldCard[data-accent="ai"] { --field-accent: var(--ai); --field-accent-ink: #3458bd; }
-.fieldCard[data-accent="integration"] { --field-accent: var(--cyan); --field-accent-ink: #0b7285; }
+.fieldCopy { padding: 24px 0 0; }
 
 .fieldCopy p {
   margin: 0;
   color: var(--field-accent-ink);
-  font-size: 0.66rem;
+  font-size: 0.625rem;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .fieldCopy h3 {
-  margin: 12px 0 0;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--field-accent);
+  margin: 8px 0 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--field-accent), transparent 35%);
   color: #102435;
-  font-size: clamp(1.5rem, 2.15vw, 1.9rem);
-  font-weight: 760;
-  letter-spacing: -0.04em;
-  line-height: 1.24;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
 }
 
 .fieldCopy > span {
   display: block;
-  margin-top: 16px;
+  margin-top: 12px;
   color: #334a5d;
   font-size: 0.875rem;
   font-weight: 520;
-  line-height: 1.85;
+  line-height: 1.8;
   word-break: auto-phrase;
   text-wrap: pretty;
 }
@@ -2604,9 +2646,9 @@
   .socialLinks { margin-top: 24px; }
   .interfaceGraphic { bottom: 20px; opacity: 0.32; transform: scale(0.76); transform-origin: right bottom; }
 
-  .fieldGrid { grid-template-columns: 1fr; row-gap: 56px; max-width: 560px; margin-inline: auto; }
-  .fieldCard:nth-child(n) { margin-top: 0; }
-  .fieldImage { aspect-ratio: 5 / 4; }
+  .fieldBranches { display: none; }
+  .fieldGrid { grid-template-columns: 1fr; row-gap: 48px; max-width: 560px; margin-inline: auto; }
+  .fieldNode { display: none; }
   .offHoursGrid { grid-template-columns: 1fr; gap: 52px; }
 
   .storyShell { grid-template-columns: 1fr; }
@@ -2650,9 +2692,8 @@
   .contact { padding: 48px 0 64px; }
   .compactHeading { margin-bottom: 28px; }
 
-  .fieldGrid { row-gap: 48px; }
-  .fieldCopy { padding-top: 24px; }
-  .fieldCopy h3 { padding-bottom: 16px; }
+  .fieldGrid { row-gap: 40px; }
+  .fieldCopy { padding-top: 20px; }
 
   .story { padding: 70px 0; }
   .storyPortrait { height: min(85svh, 690px); min-height: 490px; }
@@ -2802,6 +2843,7 @@
   .fragmentReelGroup[aria-hidden="true"] { display: none; }
   .fragmentReelViewport { overflow-x: auto; scrollbar-width: none; }
   .fieldImage img, .productVisual img, .offHoursVisual img, .navigation a::after, .socialLinks a, .productCopy nav a { transition: none !important; }
+  .fieldBranches path { stroke-dashoffset: 0 !important; transition: none !important; }
   .interactiveHeroStage :global(.hero-signal-matrix) { display: none; }
 }
 

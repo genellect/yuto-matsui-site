@@ -49,8 +49,8 @@ export const fields = [
     title: "システム開発",
     english: "Software Engineering",
     description: "要件定義から実装まで、責任の切れ目をつくらない。",
-    image: "/images/founder-portfolio/source/expertise-systems-pexels-37605910.jpg",
-    alt: "データセンターのラックに並ぶサーバー機器",
+    image: "/images/founder-portfolio/source/expertise-systems-pexels-3912976.jpg",
+    alt: "明るい机で信号解析の画面を表示したノートPCを操作する手元",
     accent: "ai"
   },
   {
@@ -58,8 +58,8 @@ export const fields = [
     title: "AIインテグレーション",
     english: "AI Integration",
     description: "AIを試作で終わらせず、現場で使われる仕組みにする。",
-    image: "/images/founder-portfolio/source/expertise-integration-pexels-16544054.jpg",
-    alt: "明るい研究室で動作する協働ロボットのグリッパー",
+    image: "/images/founder-portfolio/source/expertise-integration-pexels-16544056.jpg",
+    alt: "明るい研究室で動作する協働ロボットのアーム",
     accent: "integration"
   }
 ] as const;
@@ -548,7 +548,7 @@ export const pageCopy = {
   "creditsLifeScience": "Life science: ",
   "creditJaronNix": "Jaron Nix / Unsplash",
   "creditsSoftware": " · Software engineering: ",
-  "creditPanumas": "panumas nikhomkhai / Pexels",
+  "creditThisIsEngineering": "ThisIsEngineering / Pexels",
   "creditsIntegration": " · AI integration: ",
   "creditKjBrix": "KJ Brix / Pexels",
   "creditsPersonalAndDevelopment": " · Education portrait: Yuto Matsui / personal archive · Experience — Life science: Yuto Matsui / personal archive · Experience — Development: ",
