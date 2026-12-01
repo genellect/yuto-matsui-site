@@ -134,16 +134,9 @@ export default function FounderPage() {
             <header className={styles.compactHeading} data-reveal>
               <h2 id="expertise-title">{pageCopy.expertiseTitle}</h2>
             </header>
-            {/* The hero's interface line leaves to the right; here it comes back in and splits into the three fields. */}
-            <svg className={styles.fieldBranches} viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true" data-reveal>
-              <path className={styles.bioLine} d="M1000 2 C640 2 360 54 0 54" />
-              <path className={styles.aiLine} d="M1000 2 C780 2 600 54 340 54" />
-              <path className={styles.educationLine} d="M1000 2 C900 2 820 54 681 54" />
-            </svg>
             <div className={styles.fieldGrid}>
               {fields.map((field) => (
                 <DepthCard key={field.id} depth="expertise" className={styles.fieldCard} data-accent={field.accent}>
-                  <span className={styles.fieldNode} aria-hidden="true" />
                   <DepthVisual className={styles.fieldImage} data-depth-layer="image">
                     <Image decoding="sync" loading="eager" src={field.image} alt={field.alt} fill sizes="(min-width: 1300px) 392px, (min-width: 901px) 31vw, (min-width: 641px) 560px, 86vw" />
                     <div className={styles.fieldOverlay} aria-hidden="true" />

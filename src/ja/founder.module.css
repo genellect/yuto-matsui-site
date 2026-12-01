@@ -549,20 +549,36 @@
 .credentials,
 .experience { padding: clamp(84px, 8vw, 126px) 0; }
 
-/* Expertise continues the hero's sheet: the same 44px grid and paper, fading to white
-   before FRAGMENTS, with a faint light behind each field in that field's colour. */
+/* Expertise continues the hero's paper and grid, then clears to white. Behind the photos a single
+   soft band of the three field colours gives the row its light; everything else stays white and quiet. */
 .expertise {
   position: relative;
+  isolation: isolate;
   padding-block: clamp(72px, 6.875vw, 104px);
+  overflow: hidden;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 62%, #fff 100%),
-    radial-gradient(ellipse 30% 46% at 17% 62%, rgba(56, 167, 127, 0.07), transparent 70%),
-    radial-gradient(ellipse 30% 46% at 50% 62%, rgba(77, 114, 237, 0.06), transparent 70%),
-    radial-gradient(ellipse 30% 46% at 83% 62%, rgba(210, 138, 56, 0.06), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.7) 46%, #fff 100%),
     linear-gradient(rgba(56, 105, 156, 0.045) 1px, transparent 1px),
     linear-gradient(90deg, rgba(56, 105, 156, 0.045) 1px, transparent 1px),
     #f7fbff;
-  background-size: auto, auto, auto, auto, 44px 44px, 44px 44px, auto;
+  background-size: auto, 44px 44px, 44px 44px, auto;
+}
+
+.expertise::before {
+  position: absolute;
+  top: 30%;
+  left: -6%;
+  z-index: -1;
+  width: 112%;
+  height: 46%;
+  content: "";
+  border-radius: 50%;
+  background: linear-gradient(100deg,
+    rgba(56, 167, 127, 0.22) 6%,
+    rgba(77, 114, 237, 0.2) 50%,
+    rgba(210, 138, 56, 0.18) 94%);
+  filter: blur(64px);
+  pointer-events: none;
 }
 
 .products::before {
@@ -594,33 +610,10 @@
   line-height: 1.1;
 }
 
-/* Expertise cards. Size budget at 1280x720: the whole section fits one screen (<= 740px).
+/* Expertise cards. Size budget at 1280x720: the whole section fits one screen (<= 760px).
    Card title stays below the hero statement (21.76px); h2 : h3 is about 1.8 as before.
    Spacing uses 4px steps only: 8 12 16 24 32 56. */
 .expertise .compactHeading { margin-bottom: 24px; }
-
-.fieldBranches {
-  display: block;
-  width: 100%;
-  height: 56px;
-  overflow: visible;
-}
-
-.fieldBranches path {
-  fill: none;
-  stroke-width: 1.2;
-  opacity: 0.62;
-  vector-effect: non-scaling-stroke;
-}
-
-:global(.js.reveal-ready) .fieldBranches[data-reveal] { transform: none; }
-:global(.js.reveal-ready) .fieldBranches[data-reveal] path {
-  /* Dash lengths are in screen pixels because the stroke does not scale; 1400px exceeds the longest branch. */
-  stroke-dasharray: 1400;
-  stroke-dashoffset: 1400;
-  transition: stroke-dashoffset 1.45s ease 120ms;
-}
-:global(.js.reveal-ready) .fieldBranches[data-reveal]:global(.is-visible) path { stroke-dashoffset: 0; }
 
 .fieldGrid {
   display: grid;
@@ -639,25 +632,39 @@
 .fieldCard[data-accent="ai"] { --field-accent: var(--ai); --field-accent-ink: #3458bd; }
 .fieldCard[data-accent="integration"] { --field-accent: var(--education); --field-accent-ink: #8d5922; }
 
-/* Where each branch lands: the same node the hero draws, in the field's colour. */
-.fieldNode {
-  position: absolute;
-  top: -4px;
-  left: -4px;
-  z-index: 3;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--field-accent);
-  box-shadow: 0 0 0 3px #f7fbff;
-}
-
+/* The photo becomes a thick slab: the shared depth frame at 28px, its sides tinted with the
+   field colour and lit from the top-left, and a coloured contact shadow beneath it. */
 .fieldImage {
   position: relative;
   aspect-ratio: 16 / 11;
   flex-shrink: 0;
   border-radius: 3px;
   background: #e6eef3;
+  box-shadow:
+    0 34px 46px -30px color-mix(in srgb, var(--field-accent), transparent 30%),
+    0 18px 40px -16px rgba(20, 44, 66, 0.16);
+}
+
+.fieldCard .fieldImage[data-depth-visual] {
+  --frame-depth: 28px;
+  --frame-edge: color-mix(in srgb, var(--field-accent) 18%, #eef3f7);
+}
+
+.fieldCard .fieldImage [data-depth-geometry] {
+  perspective: 760px;
+  perspective-origin: 150% 160%;
+}
+
+.fieldCard .fieldImage [data-depth-face="right"] {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--field-accent) 26%, #f4f8fb),
+    color-mix(in srgb, var(--field-accent) 40%, #b9c6d1));
+}
+
+.fieldCard .fieldImage [data-depth-face="bottom"] {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--field-accent) 30%, #d9e3ea),
+    color-mix(in srgb, var(--field-accent) 44%, #a9b7c3));
 }
 
 .fieldImage img { object-fit: cover; }
@@ -670,7 +677,9 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(180deg, transparent 68%, rgba(5, 15, 25, 0.36));
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(180deg, transparent 68%, rgba(5, 15, 25, 0.36));
 }
 
 .fieldNumber {
@@ -2646,9 +2655,9 @@
   .socialLinks { margin-top: 24px; }
   .interfaceGraphic { bottom: 20px; opacity: 0.32; transform: scale(0.76); transform-origin: right bottom; }
 
-  .fieldBranches { display: none; }
-  .fieldGrid { grid-template-columns: 1fr; row-gap: 48px; max-width: 560px; margin-inline: auto; }
-  .fieldNode { display: none; }
+  .fieldGrid { grid-template-columns: 1fr; row-gap: 56px; max-width: 560px; margin-inline: auto; }
+  .fieldCard .fieldImage[data-depth-visual] { --frame-depth: 20px; }
+  .expertise::before { top: 12%; left: -30%; width: 160%; height: 76%; filter: blur(56px); }
   .offHoursGrid { grid-template-columns: 1fr; gap: 52px; }
 
   .storyShell { grid-template-columns: 1fr; }
@@ -2692,7 +2701,7 @@
   .contact { padding: 48px 0 64px; }
   .compactHeading { margin-bottom: 28px; }
 
-  .fieldGrid { row-gap: 40px; }
+  .fieldGrid { row-gap: 48px; }
   .fieldCopy { padding-top: 20px; }
 
   .story { padding: 70px 0; }
@@ -2843,7 +2852,6 @@
   .fragmentReelGroup[aria-hidden="true"] { display: none; }
   .fragmentReelViewport { overflow-x: auto; scrollbar-width: none; }
   .fieldImage img, .productVisual img, .offHoursVisual img, .navigation a::after, .socialLinks a, .productCopy nav a { transition: none !important; }
-  .fieldBranches path { stroke-dashoffset: 0 !important; transition: none !important; }
   .interactiveHeroStage :global(.hero-signal-matrix) { display: none; }
 }
 
