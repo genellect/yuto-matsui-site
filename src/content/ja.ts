@@ -46,12 +46,21 @@ export const fields = [
   },
   {
     id: "02",
-    title: "AIネイティブ開発",
-    english: "AI-Native Development",
-    description: "AIとともに、一人が設計・実装できるシステムの規模を広げる。",
-    image: "/images/founder-portfolio/source/software-development-unsplash.jpg",
-    alt: "ソースコードを表示したPCの開発環境",
+    title: "システム開発",
+    english: "Software Engineering",
+    description: "要件定義から実装まで、責任の切れ目をつくらない。",
+    image: "/images/founder-portfolio/source/expertise-systems-pexels-3912976.jpg",
+    alt: "明るい机で信号解析の画面を表示したノートPCを操作する手元",
     accent: "ai"
+  },
+  {
+    id: "03",
+    title: "AIインテグレーション",
+    english: "AI Integration",
+    description: "AIを試作で終わらせず、現場で使われる仕組みにする。",
+    image: "/images/founder-portfolio/source/expertise-integration-pexels-16544056.jpg",
+    alt: "明るい研究室で動作する協働ロボットのアーム",
+    accent: "integration"
   }
 ] as const;
 
@@ -538,8 +547,10 @@ export const pageCopy = {
   "credits": "Image credits",
   "creditsLifeScience": "Life science: ",
   "creditJaronNix": "Jaron Nix / Unsplash",
-  "creditsSoftware": " · Software development: ",
-  "creditRobWingate": "Rob Wingate / Unsplash",
+  "creditsSoftware": " · Software engineering: ",
+  "creditThisIsEngineering": "ThisIsEngineering / Pexels",
+  "creditsIntegration": " · AI integration: ",
+  "creditKjBrix": "KJ Brix / Pexels",
   "creditsPersonalAndDevelopment": " · Education portrait: Yuto Matsui / personal archive · Experience — Life science: Yuto Matsui / personal archive · Experience — Development: ",
   "creditNemuelSereti": "Nemuel Sereti / Pexels",
   "creditsEducation": " · Experience — Education: ",
