@@ -1,7 +1,6 @@
 import { pageCopy, japaneseMetadata, fields, products, credentials, experience, offHours, personSchema, press } from "../../content/ja";
 import { FOUNDER_URL, site, COMPASS_ORIGIN } from "../../site";
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
 import Image from "next/image";
 import { LegacyInteractions } from "../../inherited/interactions/LegacyInteractions";
 import { FounderJapaneseLink } from "../../shared/JapaneseLink";
@@ -281,12 +280,12 @@ export default function FounderPage() {
                 <h2 id="media-title">{pageCopy.mediaTitle}</h2>
               </div>
             </header>
-            <ul className={styles.mediaGrid} style={{ "--press-columns": press.map((item) => `minmax(0, ${(item.width / item.height).toFixed(4)}fr)`).join(" ") } as CSSProperties}>
+            <ul className={styles.mediaGrid}>
               {press.map((item) => (
                 <li key={item.href}>
                   <DepthCard depth="expertise" className={styles.mediaCard} data-accent={item.accent}>
                     <DepthVisual className={styles.mediaImage} data-depth-layer="image" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
-                      <Image decoding="async" loading="lazy" src={item.image} alt={item.alt} fill sizes="(min-width: 1300px) 608px, (min-width: 901px) 47vw, (min-width: 641px) 560px, 86vw" />
+                      <Image decoding="async" loading="lazy" src={item.image} alt={item.alt} fill sizes="(min-width: 1300px) 400px, (min-width: 901px) 34vw, (min-width: 641px) 560px, 86vw" />
                       <div className={styles.mediaOverlay} aria-hidden="true" />
                       {item.credit ? <span className={styles.mediaCredit}>{item.credit}</span> : null}
                     </DepthVisual>
