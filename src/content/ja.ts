@@ -71,7 +71,7 @@ export const products = [
     title: "Get your microscopy publication-ready.",
     links: [{ label: "プロダクトLP", href: "https://cytellect.vercel.app/" }],
     recognition: [
-      { event: "東京AIハッカソン2026", result: "最優秀賞", honor: "gold", href: "https://www.hiroshimai.co.jp/tokyohackathon" },
+      { event: "東京AIハッカソン2026", result: "最優秀賞", honor: "gold" },
       { event: "技育展2026決勝大会", result: "株式会社DeNA賞", honor: "silver" },
       { event: "北里大学ChatGPTハッカソン2026", result: "準優勝", honor: "silver" }
     ]
@@ -108,6 +108,39 @@ export const credentials = [
   { kind: "eiken", mark: "英検", name: "実用英語技能検定", score: "1級" },
   { kind: "toeic", mark: "TOEIC", name: "TOEIC L&R", score: "965" },
   { kind: "ielts", mark: "IELTS", name: "IELTS Academic", score: "7.5" }
+] as const;
+
+// Media coverage. Headlines are quoted as published; newest first.
+// accent follows the Expertise field colours: the hackathon item is AI, the internship is life science.
+export const press = [
+  {
+    outlet: "毎日新聞",
+    date: "2026-12-04",
+    dateLabel: "2026.12.04",
+    title: "学生がAIで社会の「困った」に挑戦　HiroshimAI「東京AIハッカソン2026」開催",
+    titleLang: "ja",
+    href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c",
+    image: "/images/founder-portfolio/press/tokyo-ai-hackathon-2026-award-full.webp",
+    width: 1600,
+    height: 900,
+    alt: "東京AIハッカソン2026の受賞者と審査員の記念撮影。中央で松井優知が最優秀賞の賞状を持っている",
+    credit: null,
+    accent: "ai"
+  },
+  {
+    outlet: "U.S. Army",
+    date: "2024-08-26",
+    dateLabel: "2024.08.26",
+    title: "US Army in Japan team recognizes successful Japanese college intern program",
+    titleLang: "en",
+    href: "https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program",
+    image: "/images/founder-portfolio/press/army-camp-zama-intern-graduation-20240823.webp",
+    width: 1600,
+    height: 1067,
+    alt: "キャンプ座間でのインターンシップ修了式。修了証を持つ日本人学生と在日米陸軍の司令官らの記念撮影",
+    credit: "Photo: Kei Sasaki / U.S. Army",
+    accent: "bio"
+  }
 ] as const;
 
 export const experience = [
@@ -518,6 +551,9 @@ export const pageCopy = {
   "areaLabel": "Area",
   "tenureLabel": "Experience",
   "focusLabel": "Focus",
+  "mediaKicker": "Featured in",
+  "mediaTitle": "MEDIA",
+  "mediaNewTab": "（新しいタブで開く）",
   "credentialsKicker": "Credentials",
   "credentialsTitle": "English Proficiency",
   "offHoursKicker": "Away from the desk",

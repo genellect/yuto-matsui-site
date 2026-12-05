@@ -25,3 +25,10 @@ The EXPERIENCE section uses one user-supplied photo and two locally stored stock
 Attribution is also available from the public page footer.
 
 JP/EN FRAGMENTSの顕微鏡写真はPawel Czerwinskiの[White and black microscope on white surface](https://unsplash.com/photos/white-and-black-microscope-on-white-surface-JdtUKqGdqw8)を使用する。Unsplash Licenseを2026-09-14に確認。既存の写真枠に合わせて1108 × 1477 pxと幅640 pxのWebPへトリミング・縮小し、ローカル配信する。
+
+JPのMedia・ENのIn the pressの写真（`public/images/founder-portfolio/press/`）。どちらも切り抜かずに元の縦横比のまま幅1600 pxのWebPにして、撮影情報などのmetadataを除いてローカル配信する。
+
+| Use | Creator | Source | License checked |
+|---|---|---|---|
+| 東京AIハッカソン2026の受賞者の記念撮影 | 撮影者は未確認 | オーナーが提供（同じ写真が[PR TIMESのリリース](https://prtimes.jp/main/html/rd/p/000000017.000186956.html)に掲載） | オーナーが所有する写真として提供、2026-12-05 |
+| キャンプ座間のインターンシップ修了式（2024-08-23） | Kei Sasaki / U.S. Army | [army.mil article 279186](https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program) | 米陸軍の公開記事の写真。写真の右下に撮影者を表記する、2026-12-05 |

@@ -1,6 +1,7 @@
 import { site } from "../../../site";
 import { pageCopy } from "../../../content/en";
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import { FounderJapaneseLink } from "../../../shared/JapaneseLink";
 import { FounderProducts } from "../../../shared/products/FounderProducts";
@@ -11,6 +12,7 @@ import {
   expertise,
   founderOrigin,
   offHours,
+  press,
   products
 } from "../../../content/en";
 import { EnglishFragments } from "../../../en/EnglishFragments";
@@ -219,6 +221,30 @@ export default function EnglishFounderPage() {
                   <div><p>{credential.name}</p><strong>{credential.score}</strong><small>{credential.cefr}</small></div>
                 </article>
               ))}
+            </div>
+            <div className={styles.press} role="group" aria-labelledby="press-title">
+              <h3 id="press-title" className={styles.pressTitle}>{pageCopy.pressTitle}</h3>
+              <ul className={styles.pressGrid} style={{ "--press-columns": press.map((item) => `minmax(0, ${(item.width / item.height).toFixed(4)}fr)`).join(" ") } as CSSProperties}>
+                {press.map((item) => (
+                  <li key={item.href}>
+                    <DepthCard depth="experience" editorial className={styles.pressItem}>
+                      <DepthVisual className={styles.pressImage} data-depth-layer="image" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
+                        <Image decoding="async" loading="lazy" src={item.image} alt={item.alt} fill sizes="(min-width: 1340px) 624px, (min-width: 901px) 47vw, 92vw" />
+                        {item.credit ? <span className={styles.pressCredit}>{item.credit}</span> : null}
+                      </DepthVisual>
+                      <div className={styles.pressCopy} data-depth-layer="copy">
+                        <p className={styles.pressSource}><strong>{item.outlet}</strong><time dateTime={item.date}>{item.dateLabel}</time></p>
+                        <div className={styles.pressHeadline}>
+                          <h4>
+                            <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.pressHidden}>{pageCopy.pressNewTab}</span></a>
+                          </h4>
+                          <span className={styles.pressArrow} aria-hidden="true">{pageCopy.externalArrow}</span>
+                        </div>
+                      </div>
+                    </DepthCard>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>

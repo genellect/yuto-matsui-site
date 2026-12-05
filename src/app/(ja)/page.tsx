@@ -1,4 +1,4 @@
-import { pageCopy, japaneseMetadata, fields, products, credentials, experience, offHours, personSchema } from "../../content/ja";
+import { pageCopy, japaneseMetadata, fields, products, credentials, experience, offHours, personSchema, press } from "../../content/ja";
 import { FOUNDER_URL, site, COMPASS_ORIGIN } from "../../site";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -269,6 +269,39 @@ export default function FounderPage() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section id="media" className={styles.media} aria-labelledby="media-title">
+          <div className={styles.sectionShell}>
+            <header className={styles.compactHeading} data-reveal>
+              <div>
+                <p className={styles.sectionKicker}>{pageCopy.mediaKicker}</p>
+                <h2 id="media-title">{pageCopy.mediaTitle}</h2>
+              </div>
+            </header>
+            <ul className={styles.mediaGrid}>
+              {press.map((item) => (
+                <li key={item.href}>
+                  <DepthCard depth="expertise" className={styles.mediaCard} data-accent={item.accent}>
+                    <DepthVisual className={styles.mediaImage} data-depth-layer="image" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
+                      <Image decoding="async" loading="lazy" src={item.image} alt={item.alt} fill sizes="(min-width: 1300px) 400px, (min-width: 901px) 34vw, (min-width: 641px) 560px, 86vw" />
+                      <div className={styles.mediaOverlay} aria-hidden="true" />
+                      {item.credit ? <span className={styles.mediaCredit}>{item.credit}</span> : null}
+                    </DepthVisual>
+                    <div className={styles.mediaCopy} data-depth-layer="copy">
+                      <p className={styles.mediaSource}><strong>{item.outlet}</strong><time dateTime={item.date}>{item.dateLabel}</time></p>
+                      <div className={styles.mediaHeadline}>
+                        <h3 lang={item.titleLang}>
+                          <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.mediaHidden}>{pageCopy.mediaNewTab}</span></a>
+                        </h3>
+                        <span className={styles.mediaArrow} aria-hidden="true">{pageCopy.externalArrow}</span>
+                      </div>
+                    </div>
+                  </DepthCard>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

@@ -20,7 +20,8 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 受賞の銀：同じ実績で、最優秀賞以外の入賞（企業賞・準優勝など）の結果の語に使う（`.honor[data-tier="silver"]`）。`#f4f6fa → #c9ced8 → #a9b0bd`。金と銀の行は、行頭に同じ色の小さなトロフィー（`Trophy`、読み上げない）を置く。（オーナーの指示、2026-11-28）
 - 書体：Inter と日本語のsystem font（Desktop、901px以上では Noto Sans JP を優先）。
 - focus：`outline: 3px solid #316fd7; outline-offset: 4px`。
-- セクション順：Hero → Expertise → FRAGMENTS → Story（essay） → Products → Experience → Credentials → Off hours → Contact CTA。
+- セクション順：Hero → Expertise → FRAGMENTS → Story（essay） → Products → Experience → Credentials → Media → Off hours → Contact CTA。
+- Media（掲載）：第三者の記事を、1件を1段にした記事として示す。主役は写真ではなく記事で、写真の横に媒体名・日付・見出しを見出しの大きさで置く。置くのは写真、媒体名、日付、見出しだけで、説明文は書かない。写真は幅をそろえ、切り抜かず元の縦横比のまま見せる。写真の板・影・遠近はExpertiseと同じ（`DepthCard depth="expertise"`）。分野色は媒体名と段を締める線の2か所だけ。線は写真の下端にそろえ、矢印はその線の右端に置く。pointerを置いたときの反応は矢印だけで、見出しに下線は出さない。900px以下は横に並べる幅がないので、写真の下に文字を置く。撮影者の表記は写真の右下に置く。
 
 ## EN（`/en/`、`src/en/english-founder.module.css`）
 
@@ -30,7 +31,8 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 奥行き：遠景（各セクションの背後の光。スクロールで内容より遅く動く）、中景（ガラスのパネルと写真の3D枠）、近景（文字と、その背後の光）の3層。
 - hero：WebGLの光の場（`src/en/hero-light-engine.ts`）と、portraitを載せるガラスのプリズムの壁（`src/en/hero-prism-engine.ts`）。プリズムは写真の切り替え時にだけ回り、静止時の写真は無加工で表示する。pointerで写真を動かしたり切ったりしない。
 - focus：`outline: 2px solid var(--signal); outline-offset: 4px`。
-- セクション順：Hero → Expertise → FRAGMENTS → Statement → Work → Experience（Credentialsを含む） → Off hours → Contact。JPと同じ順。
+- セクション順：Hero → Expertise → FRAGMENTS → Statement → Work → Experience（CredentialsとIn the pressを含む） → Off hours → Contact。JPと同じ順。
+- In the press：Experienceの末尾に置く記事のカード。セクション番号は増やさない。JPと同じく写真・媒体名・日付・見出しだけを置き、写真は切り抜かない。写真の枠はExperienceの写真と同じeditorialの枠。pointerやfocusがカードに来たときだけ、上端に見出しと同じ光の線が走る。
 
 ## Contact（`/contact/`、`src/contact/`）
 

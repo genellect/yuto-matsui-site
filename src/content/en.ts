@@ -81,7 +81,7 @@ export const products = [
     title: "Get your microscopy publication-ready.",
     links: [{ label: "Explore cytellect", href: "https://cytellect.vercel.app/" }],
     recognition: [
-      { event: "Tokyo AI Hackathon 2026", result: "Grand Prize", honor: "gold", href: "https://www.hiroshimai.co.jp/tokyohackathon" },
+      { event: "Tokyo AI Hackathon 2026", result: "Grand Prize", honor: "gold" },
       { event: "Geekten 2026 Finals", result: "DeNA Award", honor: "silver" },
       { event: "Kitasato University ChatGPT Hackathon 2026", result: "Runner-up", honor: "silver" }
     ]
@@ -155,6 +155,34 @@ export const credentials = [
   { mark: "IELTS", name: "IELTS Academic", score: "7.5", cefr: "Aligned with CEFR C1" },
   { mark: "TOEIC", name: "TOEIC Listening & Reading", score: "965", cefr: "Equivalent to CEFR C1" },
   { mark: "EIKEN", name: "EIKEN Grade 1", score: "Grade 1", cefr: "Equivalent to CEFR C1" }
+] as const;
+
+// Media coverage, newest first. The Mainichi headline is translated from Japanese.
+export const press = [
+  {
+    outlet: "The Mainichi Shimbun",
+    date: "2026-12-04",
+    dateLabel: "2026.12.04",
+    title: "Students take on everyday problems with AI: HiroshimAI holds Tokyo AI Hackathon 2026",
+    href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c",
+    image: "/images/founder-portfolio/press/tokyo-ai-hackathon-2026-award-full.webp",
+    width: 1600,
+    height: 900,
+    alt: "Winners and judges of the Tokyo AI Hackathon 2026; Yuto Matsui stands at the center holding the grand prize certificate",
+    credit: null
+  },
+  {
+    outlet: "U.S. Army",
+    date: "2024-08-26",
+    dateLabel: "2024.08.26",
+    title: "US Army in Japan team recognizes successful Japanese college intern program",
+    href: "https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program",
+    image: "/images/founder-portfolio/press/army-camp-zama-intern-graduation-20240823.webp",
+    width: 1600,
+    height: 1067,
+    alt: "Graduation ceremony of the internship at Camp Zama: Japanese students holding certificates with U.S. Army Garrison Japan leadership",
+    credit: "Photo: Kei Sasaki / U.S. Army"
+  }
 ] as const;
 
 export const offHours = [
@@ -255,6 +283,8 @@ export const pageCopy = {
   "evidenceHeading": "As of November 2026",
   "experienceLink": "Development — Yuto Matsui’s GitHub profile (opens in a new tab)",
   "credentialsGrid": "English language credentials",
+  "pressTitle": "In the press",
+  "pressNewTab": " (opens in a new tab)",
   "statementIndex": "04 / Personal Statement",
   "statementTitle": "Between Life Science and Engineering",
   "statementPortrait": "Yuto Matsui facing the camera",

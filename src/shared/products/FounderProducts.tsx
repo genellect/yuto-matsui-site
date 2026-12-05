@@ -14,7 +14,7 @@ type Product = {
   label: string;
   headline?: readonly [string, string];
   links: readonly { label: string; href: string }[];
-  recognition?: readonly { event: string; result?: string; honor?: "gold" | "silver"; href?: string }[];
+  recognition?: readonly { event: string; result?: string; honor?: "gold" | "silver" }[];
 };
 
 const STILLS = {
@@ -89,12 +89,9 @@ export function FounderProducts({ products, language = "ja" }: { products: reado
                 </h3>
                 {product.recognition && product.recognition.length > 0 && (
                   <ul className={styles.recognition} aria-label={english ? `${product.label} recognition` : `${product.label}の実績`}>
-                    {product.recognition.map(item => {
-                      const line = <><span>{item.event}</span>{item.result && <strong className={item.honor ? styles.honor : undefined} data-tier={item.honor}>{item.result}</strong>}</>;
-                      return <li key={item.event} data-honor={item.honor}>{item.honor && <Trophy tier={item.honor} />}{item.href
-                        ? <a className={styles.recognitionLink} href={item.href} target="_blank" rel="noopener noreferrer">{line}<span className={styles.visuallyHidden}>{english ? " (opens in a new tab)" : "（新しいタブで開く）"}</span></a>
-                        : line}</li>;
-                    })}
+                    {product.recognition.map(item => (
+                      <li key={item.event} data-honor={item.honor}>{item.honor && <Trophy tier={item.honor} />}<span>{item.event}</span>{item.result && <strong className={item.honor ? styles.honor : undefined} data-tier={item.honor}>{item.result}</strong>}</li>
+                    ))}
                   </ul>
                 )}
                 <a className={styles.destination} href={primary.href} aria-label={`${product.label}: ${primary.label}`} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
