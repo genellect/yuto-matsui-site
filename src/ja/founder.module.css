@@ -2298,7 +2298,9 @@
 
 .mediaGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Column widths follow each photo's own aspect ratio, so both photos stand at the same height
+     without cropping. */
+  grid-template-columns: var(--press-columns, repeat(2, minmax(0, 1fr)));
   gap: 32px;
   margin: 0;
   padding: 0;
@@ -2320,7 +2322,6 @@
 
 .mediaImage {
   position: relative;
-  aspect-ratio: 16 / 10;
   flex-shrink: 0;
   border-radius: 3px;
   background: #e6eef3;
@@ -2343,8 +2344,6 @@
 .mediaCard .mediaImage [data-depth-face="bottom"] { background: linear-gradient(90deg, #e4eaf0, #cbd5de); }
 
 .mediaImage img { object-fit: cover; }
-.mediaCard[data-accent="ai"] .mediaImage img { object-position: 50% 40%; }
-.mediaCard[data-accent="bio"] .mediaImage img { object-position: 30% 30%; }
 
 .mediaOverlay {
   position: absolute;
@@ -2399,9 +2398,7 @@
 }
 
 .mediaCopy h3 {
-  margin: 8px 0 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--media-accent), transparent 35%);
+  margin: 0;
   color: #102435;
   font-size: 1.2rem;
   font-weight: 700;
@@ -2433,26 +2430,14 @@
 .mediaCopy a:focus-visible { outline: none; }
 .mediaCopy a:focus-visible::after { outline: 3px solid #316fd7; outline-offset: 6px; }
 
-.mediaSummary {
-  margin: 12px 0 0;
-  color: #334a5d;
-  font-size: 0.875rem;
-  font-weight: 520;
-  line-height: 1.8;
-  word-break: auto-phrase;
-  text-wrap: pretty;
-}
-
-.mediaKind {
+.mediaHeadline {
   display: flex;
-  align-items: center;
+  align-items: start;
   justify-content: space-between;
   gap: 16px;
-  margin: auto 0 0;
-  padding-top: 16px;
-  color: #557084;
-  font-size: 0.7rem;
-  font-weight: 650;
+  margin-top: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--media-accent), transparent 35%);
 }
 
 .mediaArrow {
@@ -2489,7 +2474,7 @@
 
 @media (max-width: 900px) {
   .media { padding: 76px 0; }
-  .mediaGrid { grid-template-columns: 1fr; row-gap: 56px; max-width: 560px; margin-inline: auto; }
+  .mediaGrid { grid-template-columns: minmax(0, 1fr); row-gap: 56px; max-width: 560px; margin-inline: auto; }
   .mediaCard .mediaImage[data-depth-visual] { --frame-depth: 14px; }
 }
 

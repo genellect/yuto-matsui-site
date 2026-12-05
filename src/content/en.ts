@@ -161,29 +161,27 @@ export const credentials = [
 export const press = [
   {
     outlet: "The Mainichi Shimbun",
-    kind: "Press release via PR TIMES",
     date: "2026-12-04",
     dateLabel: "2026.12.04",
     title: "71 entries, students take on everyday problems with AI: HiroshimAI holds Tokyo AI Hackathon 2026",
-    titleNote: "Headline translated from Japanese",
-    summary: "HiroshimAI’s announcement of the Tokyo AI Hackathon 2026 results. Of the ten finalist teams, Cytellect, a tool that supports microscope image analysis, won the grand prize.",
     href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c",
-    image: "/images/founder-portfolio/press/tokyo-ai-hackathon-2026-award.webp",
+    image: "/images/founder-portfolio/press/tokyo-ai-hackathon-2026-award-full.webp",
+    width: 1600,
+    height: 900,
     alt: "Winners and judges of the Tokyo AI Hackathon 2026; Yuto Matsui stands at the center holding the grand prize certificate",
     credit: null
   },
   {
     outlet: "U.S. Army",
-    kind: "News article",
     date: "2024-08-26",
     dateLabel: "2024.08.26",
     title: "US Army in Japan team recognizes successful Japanese college intern program",
-    titleNote: null,
-    summary: "A report on the U.S. Army Garrison Japan summer internship, featuring Yuto’s work at Public Health Command-Pacific’s Environmental Molecular Biology Laboratory at Camp Zama.",
     href: "https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program",
-    image: "/images/founder-portfolio/press/army-camp-zama-lab-20240826.webp",
-    alt: "Yuto Matsui in a lab coat and goggles, pipetting samples in the laboratory at Camp Zama",
-    credit: "Photo: Sakura Ala / U.S. Army"
+    image: "/images/founder-portfolio/press/army-camp-zama-intern-graduation-20240823.webp",
+    width: 1600,
+    height: 1067,
+    alt: "Graduation ceremony of the internship at Camp Zama: Japanese students holding certificates with U.S. Army Garrison Japan leadership",
+    credit: "Photo: Kei Sasaki / U.S. Army"
   }
 ] as const;
 
