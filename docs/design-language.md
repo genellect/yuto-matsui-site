@@ -21,7 +21,7 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 書体：Inter と日本語のsystem font（Desktop、901px以上では Noto Sans JP を優先）。
 - focus：`outline: 3px solid #316fd7; outline-offset: 4px`。
 - セクション順：Hero → Expertise → FRAGMENTS → Story（essay） → Products → Experience → Media → Credentials → Off hours → Contact CTA。
-- Media（掲載）：第三者の記事を、記事に載った写真を主役にしたカードで示す。カードに置くのは写真、媒体名、日付、見出し（掲載時の原題）だけで、説明文は書かない。写真は切り抜かず元の縦横比のまま見せ、列の幅を各写真の縦横比に合わせて高さをそろえる。写真の板・影・遠近はExpertiseと同じ（`DepthCard depth="expertise"`）。分野色は媒体名と見出し下の線の2か所だけ。撮影者の表記は写真の右下に置く。
+- Media（掲載）：第三者の記事を、記事に載った写真を主役にしたカードで示す。カードに置くのは写真、媒体名、日付、見出しだけで、説明文は書かない。写真は切り抜かず元の縦横比のまま見せ、列の幅を各写真の縦横比に合わせて高さをそろえる。写真の板・影・遠近はExpertiseと同じ（`DepthCard depth="expertise"`）。分野色は媒体名と見出し下の線の2か所だけ。撮影者の表記は写真の右下に置く。
 
 ## EN（`/en/`、`src/en/english-founder.module.css`）
 

@@ -163,7 +163,7 @@ export const press = [
     outlet: "The Mainichi Shimbun",
     date: "2026-12-04",
     dateLabel: "2026.12.04",
-    title: "71 entries, students take on everyday problems with AI: HiroshimAI holds Tokyo AI Hackathon 2026",
+    title: "Students take on everyday problems with AI: HiroshimAI holds Tokyo AI Hackathon 2026",
     href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c",
     image: "/images/founder-portfolio/press/tokyo-ai-hackathon-2026-award-full.webp",
     width: 1600,

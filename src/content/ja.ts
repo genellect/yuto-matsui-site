@@ -117,7 +117,7 @@ export const press = [
     outlet: "毎日新聞",
     date: "2026-12-04",
     dateLabel: "2026.12.04",
-    title: "応募71作品、学生がAIで社会の「困った」に挑戦　HiroshimAI「東京AIハッカソン2026」開催",
+    title: "学生がAIで社会の「困った」に挑戦　HiroshimAI「東京AIハッカソン2026」開催",
     titleLang: "ja",
     href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c",
     image: "/images/founder-portfolio/press/tokyo-ai-hackathon-2026-award-full.webp",
