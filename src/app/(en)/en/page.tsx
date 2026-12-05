@@ -223,22 +223,24 @@ export default function EnglishFounderPage() {
             </div>
             <div className={styles.press} role="group" aria-labelledby="press-title">
               <h3 id="press-title" className={styles.pressTitle}>{pageCopy.pressTitle}</h3>
-              <ul className={styles.pressList}>
+              <ul className={styles.pressGrid}>
                 {press.map((item) => (
-                  <li key={item.href} className={styles.pressItem}>
-                    <p className={styles.pressSource}>
-                      <strong>{item.outlet}</strong>
-                      <time dateTime={item.date}>{item.dateLabel}</time>
-                      <span>{item.kind}</span>
-                    </p>
-                    <div className={styles.pressCopy}>
-                      <h4>
-                        <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.pressHidden}>{pageCopy.pressNewTab}</span></a>
-                      </h4>
-                      {item.titleNote ? <p className={styles.pressNote}>{item.titleNote}</p> : null}
-                      <p>{item.summary}</p>
-                    </div>
-                    <span className={styles.pressArrow} aria-hidden="true">{pageCopy.externalArrow}</span>
+                  <li key={item.href}>
+                    <DepthCard depth="experience" editorial className={styles.pressItem}>
+                      <DepthVisual className={styles.pressImage} data-depth-layer="image">
+                        <Image decoding="async" loading="lazy" src={item.image} alt={item.alt} fill sizes="(min-width: 1340px) 624px, (min-width: 901px) 47vw, 92vw" />
+                        {item.credit ? <span className={styles.pressCredit}>{item.credit}</span> : null}
+                      </DepthVisual>
+                      <div className={styles.pressCopy} data-depth-layer="copy">
+                        <p className={styles.pressSource}><strong>{item.outlet}</strong><time dateTime={item.date}>{item.dateLabel}</time></p>
+                        <h4>
+                          <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.pressHidden}>{pageCopy.pressNewTab}</span></a>
+                        </h4>
+                        {item.titleNote ? <p className={styles.pressNote}>{item.titleNote}</p> : null}
+                        <p className={styles.pressSummary}>{item.summary}</p>
+                        <p className={styles.pressKind}><span>{item.kind}</span><span className={styles.pressArrow} aria-hidden="true">{pageCopy.externalArrow}</span></p>
+                      </div>
+                    </DepthCard>
                   </li>
                 ))}
               </ul>

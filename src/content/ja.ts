@@ -122,6 +122,9 @@ export const press = [
     titleLang: "ja",
     summary: "主催のHiroshimAIによる東京AIハッカソン2026の結果発表。本選に進んだ10チームの中から、顕微鏡画像の解析を支援するCytellectが最優秀賞に選ばれました。",
     href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c",
+    image: "/images/founder-portfolio/press/tokyo-ai-hackathon-2026-award.webp",
+    alt: "東京AIハッカソン2026の受賞者と審査員の記念撮影。中央で松井優知が最優秀賞の賞状を持っている",
+    credit: null,
     accent: "ai"
   },
   {
@@ -133,6 +136,9 @@ export const press = [
     titleLang: "en",
     summary: "在日米陸軍のインターンシップを伝える記事。キャンプ座間の公衆衛生司令部（太平洋）の分子生物学研究室で、実験に加わった様子と本人の言葉が紹介されています。",
     href: "https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program",
+    image: "/images/founder-portfolio/press/army-camp-zama-lab-20240826.webp",
+    alt: "キャンプ座間の研究室で、白衣とゴーグルを着けた松井優知がピペットで試料を扱っている",
+    credit: "Photo: Sakura Ala / U.S. Army",
     accent: "bio"
   }
 ] as const;
