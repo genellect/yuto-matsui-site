@@ -1,6 +1,7 @@
 import { site } from "../../../site";
 import { pageCopy } from "../../../content/en";
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import { FounderJapaneseLink } from "../../../shared/JapaneseLink";
 import { FounderProducts } from "../../../shared/products/FounderProducts";
@@ -223,7 +224,7 @@ export default function EnglishFounderPage() {
             </div>
             <div className={styles.press} role="group" aria-labelledby="press-title">
               <h3 id="press-title" className={styles.pressTitle}>{pageCopy.pressTitle}</h3>
-              <ul className={styles.pressGrid}>
+              <ul className={styles.pressGrid} style={{ "--press-columns": press.map((item) => `minmax(0, ${(item.width / item.height).toFixed(4)}fr)`).join(" ") } as CSSProperties}>
                 {press.map((item) => (
                   <li key={item.href}>
                     <DepthCard depth="experience" editorial className={styles.pressItem}>
