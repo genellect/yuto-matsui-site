@@ -2414,8 +2414,6 @@
 .mediaCopy a {
   color: inherit;
   text-decoration: none;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.22em;
 }
 
 /* The whole card, photo included, opens the article; the link stays the only focus stop. */
@@ -2463,7 +2461,6 @@
 }
 
 @media (hover: hover) {
-  .mediaCard:hover .mediaCopy a { text-decoration-line: underline; }
   .mediaCard:hover .mediaArrow { color: var(--media-accent-ink); border-color: var(--media-accent-ink); transform: translate(2px, -2px); }
 }
 

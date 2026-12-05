@@ -256,6 +256,23 @@ export default function FounderPage() {
           </div>
         </section>
 
+        <section id="credentials" className={styles.credentials} aria-labelledby="credentials-title">
+          <div className={styles.sectionShell}>
+            <header className={styles.compactHeading} data-reveal>
+              <p className={styles.sectionKicker}>{pageCopy.credentialsKicker}</p>
+              <h2 id="credentials-title">{pageCopy.credentialsTitle}</h2>
+            </header>
+            <div className={styles.credentialGrid}>
+              {credentials.map((credential) => (
+                <article key={credential.name} className={styles.credentialCard} data-credential={credential.kind} data-reveal>
+                  <span className={styles.credentialMark} aria-hidden="true">{credential.mark}</span>
+                  <div><p>{credential.name}</p><strong>{credential.score}</strong></div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section id="media" className={styles.media} aria-labelledby="media-title">
           <div className={styles.sectionShell}>
             <header className={styles.compactHeading} data-reveal>
@@ -286,23 +303,6 @@ export default function FounderPage() {
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
-
-        <section id="credentials" className={styles.credentials} aria-labelledby="credentials-title">
-          <div className={styles.sectionShell}>
-            <header className={styles.compactHeading} data-reveal>
-              <p className={styles.sectionKicker}>{pageCopy.credentialsKicker}</p>
-              <h2 id="credentials-title">{pageCopy.credentialsTitle}</h2>
-            </header>
-            <div className={styles.credentialGrid}>
-              {credentials.map((credential) => (
-                <article key={credential.name} className={styles.credentialCard} data-credential={credential.kind} data-reveal>
-                  <span className={styles.credentialMark} aria-hidden="true">{credential.mark}</span>
-                  <div><p>{credential.name}</p><strong>{credential.score}</strong></div>
-                </article>
-              ))}
-            </div>
           </div>
         </section>
 
