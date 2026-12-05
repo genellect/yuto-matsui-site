@@ -532,6 +532,99 @@
 .credentialItem strong { color: var(--chalk); font-size: 2.3rem; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .credentialItem small { display: block; margin-top: 6px; color: var(--steel); font-size: 0.74rem; letter-spacing: 0.01em; }
 
+/* In the press: third-party coverage closes the evidence section. Lines, not panels, so the
+   lit credentials panel above stays the only glass here. A seam of the section light runs
+   along a row's top edge when it is pointed at. */
+.press { margin-top: 96px; }
+.pressTitle {
+  margin: 0 0 22px;
+  color: var(--steel);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.pressList { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+.pressItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: 40px;
+  padding: 34px 0 36px;
+  border-top: 1px solid var(--line);
+}
+.pressItem::before {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: min(260px, 38%);
+  height: 1px;
+  content: "";
+  background: linear-gradient(90deg, #e8fbff, var(--cyan) 18%, var(--blue) 48%, var(--signal) 72%, transparent);
+  box-shadow: 0 0 16px rgba(77, 124, 255, 0.75), 0 0 40px rgba(139, 120, 240, 0.45);
+  opacity: 0;
+  transform: scaleX(0.2);
+  transform-origin: left;
+  transition: opacity 400ms ease, transform 700ms cubic-bezier(.3, .6, .2, 1);
+  pointer-events: none;
+}
+.pressSource { display: grid; gap: 6px; margin: 0; }
+.pressSource strong { color: var(--chalk); font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; }
+.pressSource time { color: var(--halo); font-family: var(--mono); font-size: 0.74rem; font-weight: 500; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.pressSource span { color: var(--steel); font-size: 0.78rem; line-height: 1.45; }
+.pressCopy { min-width: 0; max-width: 44em; }
+.pressCopy h4 {
+  margin: 0;
+  color: var(--chalk);
+  font-size: clamp(1.3rem, 1.9vw, 1.75rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.pressCopy a { color: inherit; text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.pressCopy a::after { position: absolute; inset: 0; content: ""; border-radius: 4px; }
+.pressCopy a:focus-visible { outline: none; }
+.pressCopy a:focus-visible::after { outline: 2px solid var(--signal); outline-offset: 4px; }
+.pressCopy p { margin: 14px 0 0; color: var(--body); font-size: 0.95rem; font-weight: 400; line-height: 1.6; text-wrap: pretty; }
+.pressCopy .pressNote { margin-top: 10px; color: var(--steel); font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.04em; }
+.pressHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pressArrow {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--chalk);
+  font-size: 0.9rem;
+  transition: color 240ms ease, border-color 240ms ease, background 240ms ease, box-shadow 240ms ease;
+}
+@media (hover: hover) {
+  .pressItem:hover::before { opacity: 1; transform: scaleX(1); }
+  .pressItem:hover .pressCopy a { text-decoration-line: underline; }
+  .pressItem:hover .pressArrow { color: var(--void); border-color: var(--chalk); background: var(--chalk); box-shadow: 0 0 24px rgba(217, 212, 255, 0.35); }
+}
+.pressItem:focus-within::before { opacity: 1; transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) {
+  .pressItem::before, .pressArrow { transition: none; }
+}
+@media (max-width: 900px) {
+  .press { margin-top: 64px; }
+  .pressItem { grid-template-columns: minmax(0, 1fr) 40px; gap: 16px 20px; padding: 28px 0 30px; }
+  .pressSource { grid-column: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .pressSource span { flex-basis: 100%; }
+  .pressCopy { grid-column: 1 / -1; grid-row: 2; }
+  .pressArrow { grid-column: 2; grid-row: 1; width: 40px; height: 40px; }
+}
+@media (max-width: 700px) {
+  .press { margin-top: 56px; }
+  .pressCopy h4 { font-size: clamp(1.2rem, 5.6vw, 1.4rem); line-height: 1.22; }
+}
+
 /* FRAGMENTS: the existing film floats in the dark. */
 .fragments { position: relative; overflow: hidden; padding: clamp(90px, 9vw, 140px) 0; color: var(--chalk); background: transparent; }
 .fragmentsHeading { position: relative; z-index: 3; display: grid; grid-template-columns: 1fr minmax(260px, 0.6fr); align-items: end; gap: 48px; margin-bottom: 62px; }

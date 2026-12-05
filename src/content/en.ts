@@ -157,6 +157,30 @@ export const credentials = [
   { mark: "EIKEN", name: "EIKEN Grade 1", score: "Grade 1", cefr: "Equivalent to CEFR C1" }
 ] as const;
 
+// Media coverage, newest first. The Mainichi headline is translated from Japanese.
+export const press = [
+  {
+    outlet: "The Mainichi Shimbun",
+    kind: "Press release via PR TIMES",
+    date: "2026-12-04",
+    dateLabel: "2026.12.04",
+    title: "71 entries, students take on everyday problems with AI: HiroshimAI holds Tokyo AI Hackathon 2026",
+    titleNote: "Headline translated from Japanese",
+    summary: "HiroshimAI’s announcement of the Tokyo AI Hackathon 2026 results. Of the ten finalist teams, Cytellect, a tool that supports microscope image analysis, won the grand prize.",
+    href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c"
+  },
+  {
+    outlet: "U.S. Army",
+    kind: "News article",
+    date: "2024-08-26",
+    dateLabel: "2024.08.26",
+    title: "US Army in Japan team recognizes successful Japanese college intern program",
+    titleNote: null,
+    summary: "A report on the U.S. Army Garrison Japan summer internship, featuring Yuto’s work at Public Health Command-Pacific’s Environmental Molecular Biology Laboratory at Camp Zama.",
+    href: "https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program"
+  }
+] as const;
+
 export const offHours = [
   {
     number: "01",
@@ -255,6 +279,8 @@ export const pageCopy = {
   "evidenceHeading": "As of November 2026",
   "experienceLink": "Development — Yuto Matsui’s GitHub profile (opens in a new tab)",
   "credentialsGrid": "English language credentials",
+  "pressTitle": "In the press",
+  "pressNewTab": " (opens in a new tab)",
   "statementIndex": "04 / Personal Statement",
   "statementTitle": "Between Life Science and Engineering",
   "statementPortrait": "Yuto Matsui facing the camera",

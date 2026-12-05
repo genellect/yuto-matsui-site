@@ -2285,6 +2285,162 @@
 
 .experienceFocus p span { display: block; }
 
+/* Media: a quiet list of third-party coverage between Experience and Credentials.
+   No boxes and no photos (the publishers hold the rights). The headline as published is the
+   main line; a short rule in the Expertise field colour ties each item to its field. */
+.media {
+  padding: clamp(84px, 8vw, 126px) 0;
+  border-top: 1px solid rgba(54, 113, 137, 0.09);
+  background: #fff;
+}
+
+.media .compactHeading { margin-bottom: 32px; }
+.media .compactHeading h2 { margin-top: 8px; }
+
+.mediaList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.mediaItem[data-accent="bio"] { --media-accent: #24775d; }
+.mediaItem[data-accent="ai"] { --media-accent: #3458bd; }
+
+.mediaItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(176px, 232px) minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: 32px;
+  padding: 32px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.mediaSource {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.mediaSource strong {
+  color: #142b3c;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+/* The field rule: same role as the line under the Expertise headings. */
+.mediaSource strong::after {
+  display: block;
+  width: 24px;
+  height: 2px;
+  margin: 12px 0 8px;
+  content: "";
+  background: var(--media-accent);
+}
+
+.mediaSource time {
+  color: #365365;
+  font-size: 0.76rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.mediaSource span {
+  color: #557084;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.mediaCopy { min-width: 0; max-width: 46em; }
+
+.mediaCopy h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.05rem, 1.45vw, 1.25rem);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* Break Japanese headlines at phrase boundaries where the browser supports it. */
+.mediaCopy h3[lang="ja"] { word-break: auto-phrase; }
+.mediaCopy h3[lang="en"] { letter-spacing: -0.025em; line-height: 1.35; }
+
+.mediaCopy a {
+  color: inherit;
+  text-decoration: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+/* The whole row opens the article; the link stays the only focus stop. */
+.mediaCopy a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border-radius: 4px;
+}
+
+.mediaCopy a:focus-visible { outline: none; }
+.mediaCopy a:focus-visible::after { outline: 3px solid #316fd7; outline-offset: 4px; }
+
+.mediaCopy p {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+
+.mediaHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mediaArrow {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  transition: color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+@media (hover: hover) {
+  .mediaItem:hover .mediaCopy a { text-decoration-line: underline; }
+  .mediaItem:hover .mediaArrow { color: var(--media-accent); border-color: var(--media-accent); transform: translate(2px, -2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mediaArrow { transition: none; }
+  .mediaItem:hover .mediaArrow { transform: none; }
+}
+
+@media (max-width: 900px) {
+  .media { padding: 76px 0; }
+  .mediaItem { grid-template-columns: minmax(0, 1fr) 44px; gap: 16px 24px; padding: 28px 0; }
+  .mediaSource { grid-column: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .mediaSource strong::after { display: none; }
+  .mediaSource strong { padding-left: 12px; border-left: 2px solid var(--media-accent); }
+  .mediaSource span { flex-basis: 100%; padding-left: 14px; }
+  .mediaCopy { grid-column: 1 / -1; grid-row: 2; }
+  .mediaArrow { grid-column: 2; grid-row: 1; width: 40px; height: 40px; }
+}
+
 .offHours {
   padding: clamp(112px, 10vw, 164px) 0 clamp(82px, 7vw, 112px);
   background:

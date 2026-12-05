@@ -20,7 +20,8 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 受賞の銀：同じ実績で、最優秀賞以外の入賞（企業賞・準優勝など）の結果の語に使う（`.honor[data-tier="silver"]`）。`#f4f6fa → #c9ced8 → #a9b0bd`。金と銀の行は、行頭に同じ色の小さなトロフィー（`Trophy`、読み上げない）を置く。（オーナーの指示、2026-11-28）
 - 書体：Inter と日本語のsystem font（Desktop、901px以上では Noto Sans JP を優先）。
 - focus：`outline: 3px solid #316fd7; outline-offset: 4px`。
-- セクション順：Hero → Expertise → FRAGMENTS → Story（essay） → Products → Experience → Credentials → Off hours → Contact CTA。
+- セクション順：Hero → Expertise → FRAGMENTS → Story（essay） → Products → Experience → Media → Credentials → Off hours → Contact CTA。
+- Media（掲載）：第三者の記事を、箱も写真も使わない一覧で示す（記事の写真は媒体に権利があるため使わない）。見出しは掲載時の原題のまま。媒体名の下の短い線は、Expertiseの分野色（AIは `#3458bd`、生命科学は `#24775d`）。
 
 ## EN（`/en/`、`src/en/english-founder.module.css`）
 
@@ -30,7 +31,8 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 奥行き：遠景（各セクションの背後の光。スクロールで内容より遅く動く）、中景（ガラスのパネルと写真の3D枠）、近景（文字と、その背後の光）の3層。
 - hero：WebGLの光の場（`src/en/hero-light-engine.ts`）と、portraitを載せるガラスのプリズムの壁（`src/en/hero-prism-engine.ts`）。プリズムは写真の切り替え時にだけ回り、静止時の写真は無加工で表示する。pointerで写真を動かしたり切ったりしない。
 - focus：`outline: 2px solid var(--signal); outline-offset: 4px`。
-- セクション順：Hero → Expertise → FRAGMENTS → Statement → Work → Experience（Credentialsを含む） → Off hours → Contact。JPと同じ順。
+- セクション順：Hero → Expertise → FRAGMENTS → Statement → Work → Experience（CredentialsとIn the pressを含む） → Off hours → Contact。JPと同じ順。
+- In the press：Experienceの末尾に置く記事の一覧。セクション番号は増やさない。行は線で区切り、パネルにしない。pointerやfocusが行に来たときだけ、行の上端に見出しと同じ光の線が走る。
 
 ## Contact（`/contact/`、`src/contact/`）
 

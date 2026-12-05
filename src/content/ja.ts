@@ -110,6 +110,33 @@ export const credentials = [
   { kind: "ielts", mark: "IELTS", name: "IELTS Academic", score: "7.5" }
 ] as const;
 
+// Media coverage. Headlines are quoted as published; newest first.
+// accent follows the Expertise field colours: the hackathon item is AI, the internship is life science.
+export const press = [
+  {
+    outlet: "毎日新聞",
+    kind: "プレスリリース（PR TIMES配信）",
+    date: "2026-12-04",
+    dateLabel: "2026.12.04",
+    title: "応募71作品、学生がAIで社会の「困った」に挑戦　HiroshimAI「東京AIハッカソン2026」開催",
+    titleLang: "ja",
+    summary: "主催のHiroshimAIによる東京AIハッカソン2026の結果発表。本選に進んだ10チームの中から、顕微鏡画像の解析を支援するCytellectが最優秀賞に選ばれました。",
+    href: "https://mainichi.jp/articles/20261204/pr2/00m/020/013000c",
+    accent: "ai"
+  },
+  {
+    outlet: "U.S. Army",
+    kind: "記事（英語）",
+    date: "2024-08-26",
+    dateLabel: "2024.08.26",
+    title: "US Army in Japan team recognizes successful Japanese college intern program",
+    titleLang: "en",
+    summary: "在日米陸軍のインターンシップを伝える記事。キャンプ座間の公衆衛生司令部（太平洋）の分子生物学研究室で、実験に加わった様子と本人の言葉が紹介されています。",
+    href: "https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program",
+    accent: "bio"
+  }
+] as const;
+
 export const experience = [
   {
     area: "Life Science",
@@ -518,6 +545,9 @@ export const pageCopy = {
   "areaLabel": "Area",
   "tenureLabel": "Experience",
   "focusLabel": "Focus",
+  "mediaKicker": "Featured in",
+  "mediaTitle": "MEDIA",
+  "mediaNewTab": "（新しいタブで開く）",
   "credentialsKicker": "Credentials",
   "credentialsTitle": "English Proficiency",
   "offHoursKicker": "Away from the desk",

@@ -1,4 +1,4 @@
-import { pageCopy, japaneseMetadata, fields, products, credentials, experience, offHours, personSchema } from "../../content/ja";
+import { pageCopy, japaneseMetadata, fields, products, credentials, experience, offHours, personSchema, press } from "../../content/ja";
 import { FOUNDER_URL, site, COMPASS_ORIGIN } from "../../site";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -252,6 +252,35 @@ export default function FounderPage() {
                 </DepthCard>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section id="media" className={styles.media} aria-labelledby="media-title">
+          <div className={styles.sectionShell}>
+            <header className={styles.compactHeading} data-reveal>
+              <div>
+                <p className={styles.sectionKicker}>{pageCopy.mediaKicker}</p>
+                <h2 id="media-title">{pageCopy.mediaTitle}</h2>
+              </div>
+            </header>
+            <ul className={styles.mediaList}>
+              {press.map((item) => (
+                <li key={item.href} className={styles.mediaItem} data-accent={item.accent}>
+                  <p className={styles.mediaSource}>
+                    <strong>{item.outlet}</strong>
+                    <time dateTime={item.date}>{item.dateLabel}</time>
+                    <span>{item.kind}</span>
+                  </p>
+                  <div className={styles.mediaCopy}>
+                    <h3 lang={item.titleLang}>
+                      <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.mediaHidden}>{pageCopy.mediaNewTab}</span></a>
+                    </h3>
+                    <p>{item.summary}</p>
+                  </div>
+                  <span className={styles.mediaArrow} aria-hidden="true">{pageCopy.externalArrow}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

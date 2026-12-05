@@ -11,6 +11,7 @@ import {
   expertise,
   founderOrigin,
   offHours,
+  press,
   products
 } from "../../../content/en";
 import { EnglishFragments } from "../../../en/EnglishFragments";
@@ -219,6 +220,28 @@ export default function EnglishFounderPage() {
                   <div><p>{credential.name}</p><strong>{credential.score}</strong><small>{credential.cefr}</small></div>
                 </article>
               ))}
+            </div>
+            <div className={styles.press} role="group" aria-labelledby="press-title">
+              <h3 id="press-title" className={styles.pressTitle}>{pageCopy.pressTitle}</h3>
+              <ul className={styles.pressList}>
+                {press.map((item) => (
+                  <li key={item.href} className={styles.pressItem}>
+                    <p className={styles.pressSource}>
+                      <strong>{item.outlet}</strong>
+                      <time dateTime={item.date}>{item.dateLabel}</time>
+                      <span>{item.kind}</span>
+                    </p>
+                    <div className={styles.pressCopy}>
+                      <h4>
+                        <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.pressHidden}>{pageCopy.pressNewTab}</span></a>
+                      </h4>
+                      {item.titleNote ? <p className={styles.pressNote}>{item.titleNote}</p> : null}
+                      <p>{item.summary}</p>
+                    </div>
+                    <span className={styles.pressArrow} aria-hidden="true">{pageCopy.externalArrow}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
