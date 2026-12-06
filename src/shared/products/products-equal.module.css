@@ -101,7 +101,7 @@
 .repository:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 540px) { .repository { right: 22px; bottom: 21px; } }
 /* JP Desktop: only the arrangement changes. cytellect takes the whole first row of a three-column grid;
-   the other three share the second row. Card styling, type, spacing and the 3:2 images stay as they are. */
+   the other three share the second row. Card styling, type and spacing stay as they are. */
 @media (min-width: 1001px) {
   .world[data-language="ja"] .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* The list rows were reserved so two lists side by side lined up; no two lists sit side by side now. */

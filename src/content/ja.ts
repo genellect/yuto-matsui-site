@@ -80,10 +80,7 @@ export const products = [
     key: "topos",
     label: "Topos",
     title: "誰の考えも埋もれない議論を、すべての教室に。",
-    links: [{ label: "プロダクトLP", href: "https://web--devfest2026-t167.asia-east1.hosted.app/lp" }],
-    recognition: [
-      { event: "DevFest GDGoC Hackathon 2026", result: "出展" }
-    ]
+    links: [{ label: "プロダクトLP", href: "https://web--devfest2026-t167.asia-east1.hosted.app/lp" }]
   },
   {
     key: "interactive",
