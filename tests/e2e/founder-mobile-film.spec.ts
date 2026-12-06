@@ -70,6 +70,17 @@ test('Mobile WebGL failure retains Original photographs',async({page})=>{
   await expect(section).toHaveAttribute('data-fragment-view','original');await expect(section.locator('img:visible').first()).toBeVisible();
 });
 
+// JP Original (2D) sizes to its two photo rows; the viewport-tall frame belongs to the 3D stage only.
+test('JP Mobile Original leaves no empty band below the photo reel',async({page})=>{
+  for(const [width,height] of [[320,568],[390,844],[430,932]]){
+    await page.setViewportSize({width,height});await page.goto('/');
+    const section=page.locator('#fragments');await section.scrollIntoViewIfNeeded();
+    await expect(section).toHaveAttribute('data-mobile-view','original');
+    const gap=await section.evaluate(el=>el.getBoundingClientRect().bottom-el.querySelector('#fragment-mobile-original-view > [aria-label]')!.getBoundingClientRect().bottom);
+    expect(gap).toBeLessThanOrEqual(48);
+  }
+});
+
 test.describe('iPhone-sized touch gestures',()=>{
   test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   test('horizontal drag keeps its position and vertical touch scroll remains native',async({page,context},info)=>{

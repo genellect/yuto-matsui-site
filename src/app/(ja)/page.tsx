@@ -18,6 +18,7 @@ export const metadata: Metadata = japaneseMetadata;
 // Same destinations and labels as the Desktop navigation.
 const mobileMenuLinks = [
   { label: pageCopy.navExpertise, href: "#expertise" },
+  { label: pageCopy.navFragments, href: "#fragments" },
   { label: pageCopy.navProducts, href: "#products" },
   { label: pageCopy.navWork, href: "#work" },
   { label: pageCopy.navMedia, href: "#media" },
@@ -72,6 +73,7 @@ export default function FounderPage() {
         </div>
         <nav className={styles.navigation} aria-label={pageCopy.navigationLabel}>
           <a href="#expertise">{pageCopy.navExpertise}</a>
+          <a href="#fragments">{pageCopy.navFragments}</a>
           <a href="#products">{pageCopy.navProducts}</a>
           <a href="#work">{pageCopy.navWork}</a>
           <a href="#media">{pageCopy.navMedia}</a>
