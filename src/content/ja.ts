@@ -161,9 +161,9 @@ export const experience = [
   {
     area: "Business",
     focus: ["マーケティング・広告運用", "プロジェクトマネジメント", "ITコンサルティング"],
-    image: "/images/founder-portfolio/source/experience-education.webp",
-    alt: "スクリーンと階段状の座席がある大学の講義室",
-    accent: "education"
+    image: "/images/founder-portfolio/source/experience-business.webp",
+    alt: "黒いテーブルにノートPCが置かれた、ガラスの壁の会議室",
+    accent: "business"
   }
 ] as const;
 
@@ -585,8 +585,8 @@ export const pageCopy = {
   "creditKjBrix": "KJ Brix / Pexels",
   "creditsPersonalAndDevelopment": " · Education portrait: Yuto Matsui / personal archive · Work — Life science: Yuto Matsui / personal archive · Work — Development: ",
   "creditNemuelSereti": "Nemuel Sereti / Pexels",
-  "creditsEducation": " · Work — Business: ",
-  "creditFabioSasso": "Fabio Sasso / Unsplash",
+  "creditsBusiness": " · Work — Business: ",
+  "creditVizito": "Vizito Visitor Management System / Pexels",
   "creditsManifestoAndDrive": " · Manifesto visual: COMPASS visual archive · Drive: ",
   "creditZixplore": "Zixplore / Unsplash",
   "creditsShogi": " · Shogi: ",

@@ -2192,7 +2192,7 @@
 
 .experienceCard[data-accent="bio"] { --experience-accent: #279c8c; --experience-tint: rgba(39, 156, 140, 0.075); }
 .experienceCard[data-accent="ai"] { --experience-accent: #4a68c8; --experience-tint: rgba(74, 104, 200, 0.075); }
-.experienceCard[data-accent="education"] { --experience-accent: #bc7751; --experience-tint: rgba(188, 119, 81, 0.075); }
+.experienceCard[data-accent="business"] { --experience-accent: #bc7751; --experience-tint: rgba(188, 119, 81, 0.075); }
 
 .experienceVisual {
   position: relative;
@@ -2209,7 +2209,7 @@
 
 .experienceCard[data-accent="bio"] .experienceVisual img { object-position: 50% 54%; }
 .experienceCard[data-accent="ai"] .experienceVisual img { object-position: 57% 50%; }
-.experienceCard[data-accent="education"] .experienceVisual img { object-position: 50% 56%; }
+.experienceCard[data-accent="business"] .experienceVisual img { object-position: 50% 60%; }
 
 .experienceBody {
   display: grid;
