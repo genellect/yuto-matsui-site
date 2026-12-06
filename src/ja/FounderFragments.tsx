@@ -75,6 +75,20 @@ type ReelPhoto = (typeof mobileFragmentRows)[number][number];
 // Shared with the EN page, which passes its own captions.
 export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, label = fragmentCopy.fragmentMobileReel }: { currentPhoto: string; rows?: readonly (readonly ReelPhoto[])[]; label?: string }) {
   const reel = useRef<HTMLDivElement>(null);
+  // The tracks move by CSS transform only. WebKit re-checks lazy images on scroll and layout, not on a
+  // compositor-driven transform, so a lazy photo that slides in while the page is still stays an empty
+  // frame (iPhone Safari). Once the reel is near the viewport, every photo loads eagerly instead.
+  // A hidden reel (Desktop, display:none) never intersects, so it fetches nothing.
+  const [nearViewport, setNearViewport] = useState(false);
+  useEffect(() => {
+    const root = reel.current;
+    if (!root || nearViewport) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setNearViewport(true);
+    }, { rootMargin: "100% 0px" });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [nearViewport]);
   useEffect(() => {
     if (!matchMedia("(max-width: 700px)").matches) return;
     const photo = reel.current?.querySelector<HTMLElement>(`[data-reel-slot="${currentPhoto}"]`);
@@ -120,7 +134,7 @@ export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, la
                         width={photo.width}
                         height={photo.height}
                         sizes="(max-width: 640px) 54vw, (max-width: 900px) 38vw, 1px"
-                        loading="lazy"
+                        loading={nearViewport ? "eager" : "lazy"}
                         decoding="async"
                       />
                     </picture>

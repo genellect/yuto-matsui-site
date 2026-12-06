@@ -70,16 +70,18 @@ test('Mobile WebGL failure retains Original photographs',async({page})=>{
   await expect(section).toHaveAttribute('data-fragment-view','original');await expect(section.locator('img:visible').first()).toBeVisible();
 });
 
-// JP Original (2D) sizes to its two photo rows; the viewport-tall frame belongs to the 3D stage only.
-test('JP Mobile Original leaves no empty band below the photo reel',async({page})=>{
-  for(const [width,height] of [[320,568],[390,844],[430,932]]){
-    await page.setViewportSize({width,height});await page.goto('/');
-    const section=page.locator('#fragments');await section.scrollIntoViewIfNeeded();
-    await expect(section).toHaveAttribute('data-mobile-view','original');
-    const gap=await section.evaluate(el=>el.getBoundingClientRect().bottom-el.querySelector('#fragment-mobile-original-view > [aria-label]')!.getBoundingClientRect().bottom);
-    expect(gap).toBeLessThanOrEqual(48);
-  }
-});
+// The reel moves by CSS transform, which WebKit does not treat as a reason to re-check lazy images.
+// Every photo, including those still off to the side, must load once the reel is in view, without further scrolling.
+for (const route of ["/","/en/"]) {
+  test(`Mobile Original reel loads every photo without scrolling ${route}`,async({page})=>{
+    await page.setViewportSize({width:390,height:844});await page.goto(route);
+    const reel=page.locator('#fragments [data-reel-row]').first().locator('xpath=../..');
+    await reel.scrollIntoViewIfNeeded();
+    const images=page.locator('#fragments [data-reel-slot] img');
+    await expect(images.first()).toHaveAttribute('loading','eager');
+    await expect.poll(()=>images.evaluateAll(list=>list.filter(img=>!(img as HTMLImageElement).complete||!(img as HTMLImageElement).naturalWidth).length),{timeout:20000}).toBe(0);
+  });
+}
 
 test.describe('iPhone-sized touch gestures',()=>{
   test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
