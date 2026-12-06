@@ -108,7 +108,11 @@
   .world[data-language="ja"] .recognition { min-height: 0; }
   /* The poster spans two columns at its own 2:1; the copy column keeps at least 400px. */
   .world[data-language="ja"] .product[data-product="cytellect"] { grid-column: 1 / -1; }
-  .world[data-language="ja"] .product[data-product="cytellect"] > .stage { display: grid; grid-template-columns: minmax(0, 1fr) max((100% - 44px) / 3 + 22px, 400px); }
+  /* The copy column comes first, so the awards sit where reading starts; the poster takes the rest. */
+  .world[data-language="ja"] .product[data-product="cytellect"] > .stage { display: grid; grid-template-columns: max((100% - 44px) / 3 + 22px, 400px) minmax(0, 1fr); }
+  .world[data-language="ja"] .product[data-product="cytellect"] .copy { grid-column: 1; grid-row: 1; }
+  .world[data-language="ja"] .product[data-product="cytellect"] .media { grid-column: 2; grid-row: 1; }
+  .world[data-language="ja"] .product[data-product="cytellect"] .repository { right: calc(100% - max((100% - 44px) / 3 + 22px, 400px) + 64px); }
   .world[data-language="ja"] .product[data-product="cytellect"] .media { width: 100%; aspect-ratio: 2 / 1; align-self: stretch; }
   /* The supporting three are shorter only through their images: 2:1 instead of 3:2, the native ratio of
      the posters. Their titles take the height they need; the 112px reserve lined up two titles side by side. */
@@ -120,3 +124,17 @@
   /* The pause control keeps its look and its 13px gap, under the Interactive card it stops. */
   .world[data-language="ja"] .motion { position: absolute; top: 100%; right: calc((100% - 44px) / 3 + 22px); }
 }
+/* JP cards are white, as the rest of the JP page (the Work card's edge and shadow). Type, spacing and
+   shape stay as they are. Gold and silver keep their rule (see docs/design-language.md), in tones deep
+   enough to read on white. */
+.world[data-language="ja"] .stage { background: #fff; color: #101c2b; box-shadow: inset 0 0 0 1px rgba(36, 80, 117, .13), 0 12px 34px rgba(40, 80, 114, .055); }
+.world[data-language="ja"] .recognition, .world[data-language="ja"] .recognition strong { color: #101c2b; }
+.world[data-language="ja"] .destination { border-top-color: rgba(22, 47, 76, .14); }
+.world[data-language="ja"] .destination:focus-visible { outline-color: #4c7bce; }
+.world[data-language="ja"] .recognition .honor { color: #7f5a10; }
+.world[data-language="ja"] .recognition .honor[data-tier="silver"] { color: #5c6370; }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .world[data-language="ja"] .recognition .honor { background: linear-gradient(100deg, #8f6714 0%, #7f5a10 55%, #6f4e0c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .world[data-language="ja"] .recognition .honor[data-tier="silver"] { background: linear-gradient(100deg, #6b7280 0%, #5c6370 55%, #4b5260 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+}
+@media (forced-colors: active) { .world[data-language="ja"] .recognition .honor { background: none; color: LinkText; } }
