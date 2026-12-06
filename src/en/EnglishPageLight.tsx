@@ -11,6 +11,9 @@ const sectionLight: Record<string, [string, string, number]> = {
   statement: ["#a98bff", "#ff7ad9", 0.75],
   work: ["#4d7cff", "#8b78f0", 0.85],
   experience: ["#42d9ff", "#8b78f0", 0.8],
+  // Media holds articles and their photographs: a quiet, pale light, so the photos keep their own
+  // colour and the headlines read as print.
+  media: ["#d9d4ff", "#8b78f0", 0.4],
   "off-hours": ["#ff9a7a", "#b06bff", 0.95],
   contact: ["#8b78f0", "#42d9ff", 1]
 };

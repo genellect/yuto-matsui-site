@@ -31,8 +31,9 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 奥行き：遠景（各セクションの背後の光。スクロールで内容より遅く動く）、中景（ガラスのパネルと写真の3D枠）、近景（文字と、その背後の光）の3層。
 - hero：WebGLの光の場（`src/en/hero-light-engine.ts`）と、portraitを載せるガラスのプリズムの壁（`src/en/hero-prism-engine.ts`）。プリズムは写真の切り替え時にだけ回り、静止時の写真は無加工で表示する。pointerで写真を動かしたり切ったりしない。
 - focus：`outline: 2px solid var(--signal); outline-offset: 4px`。
-- セクション順：Hero → Expertise → FRAGMENTS → Statement → Work → Experience（CredentialsとIn the pressを含む） → Off hours → Contact。JPと同じ順。
-- In the press：Experienceの末尾に置く記事のカード。セクション番号は増やさない。JPと同じく写真・媒体名・日付・見出しだけを置き、写真は切り抜かない。写真の枠はExperienceの写真と同じeditorialの枠。pointerやfocusがカードに来たときだけ、上端に見出しと同じ光の線が走る。
+- セクション順：Hero → Expertise → FRAGMENTS → Statement → Work → Experience（Credentialsを含む） → Media → Off hours → Contact。JPと同じ順。各セクションに番号つきの見出し（`07 / Featured in` と `MEDIA` など）を置き、Desktopのheaderとmobileのmenuの両方から、すべてのセクションに移れる。
+- Expertise：JPと同じ3分野（Molecular Biology Research、Software Engineering、AI Integration）を、JPと同じ写真で3列に並べる。900px以下は1列。
+- Media：第三者の記事を、JPと同じく1件を1段にして示す。写真（切り抜かない）の横に、媒体名・日付・見出しを見出しの大きさで置く。段の下端は線で締め、矢印はその右端に置く。pointerやfocusへの反応は矢印だけ。背後の光は、写真の色を邪魔しない淡い光（`--halo` から `--signal`）にする。900px以下は写真の下に文字を置く。
 
 ## Contact（`/contact/`、`src/contact/`）
 
