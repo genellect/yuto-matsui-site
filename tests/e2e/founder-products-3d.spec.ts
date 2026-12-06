@@ -1,8 +1,21 @@
 import { expect, test } from "../support/responsive-fixture";
 
-test("Interactive retains animated WebGL and the shared pause control", async ({ page }) => {
+test("JP Interactive keeps its animated WebGL and shows no pause control", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
+  const products = page.locator("[data-products-cinematic]");
+  const scene = products.locator('[data-product="interactive"] [data-ready="true"] canvas');
+  await products.scrollIntoViewIfNeeded();
+  await expect(scene).toBeVisible({ timeout: 30_000 });
+  const first = await scene.screenshot();
+  await page.waitForTimeout(800);
+  expect(Buffer.compare(first, await scene.screenshot())).not.toBe(0);
+  await expect(products.getByRole("button")).toHaveCount(0);
+});
+
+test("EN Interactive keeps its pause control", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/");
   const products = page.locator("[data-products-cinematic]");
   const scene = products.locator('[data-product="interactive"] [data-ready="true"] canvas');
   await products.scrollIntoViewIfNeeded();

@@ -121,8 +121,6 @@
   /* In a row of three, every arrow ends at the same right edge; the GitHub icon sits just left of it. */
   .world[data-language="ja"] .product:is([data-product="cytellect"], [data-product="topos"]) .destination { padding-right: 0; }
   .world[data-language="ja"] .repository { right: 64px; }
-  /* The pause control keeps its look and its 13px gap, under the Interactive card it stops. */
-  .world[data-language="ja"] .motion { position: absolute; top: 100%; right: calc((100% - 44px) / 3 + 22px); }
 }
 /* JP cards are white, as the rest of the JP page (the Work card's edge and shadow). Type, spacing and
    shape stay as they are. Gold and silver keep their rule (see docs/design-language.md), in tones deep

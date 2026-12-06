@@ -119,9 +119,9 @@ export function FounderProducts({ products, language = "ja" }: { products: reado
           );
         })}
       </div>
-      <button className={styles.motion} type="button" aria-pressed={paused} aria-label={english ? (paused ? enControls.resumeProducts : enControls.pauseProducts) : (paused ? jaControls.resumeProducts : jaControls.pauseProducts)} onClick={() => setPaused(!paused)}>
+      {english && <button className={styles.motion} type="button" aria-pressed={paused} aria-label={english ? (paused ? enControls.resumeProducts : enControls.pauseProducts) : (paused ? jaControls.resumeProducts : jaControls.pauseProducts)} onClick={() => setPaused(!paused)}>
         <span aria-hidden="true">{paused ? jaControls.productPlaySymbol : jaControls.productPauseSymbol}</span>{english ? (paused ? enControls.productPlay : enControls.productPause) : (paused ? jaControls.productPlay : jaControls.productPause)}
-      </button>
+      </button>}
     </div>
   );
 }
