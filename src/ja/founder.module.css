@@ -1104,14 +1104,6 @@
     animation: fragmentSequenceProgress 9s linear forwards;
   }
 
-  .fragmentReelTrack[data-reel-row="1"] {
-    animation: fragmentReelForward 82s linear infinite;
-  }
-
-  .fragmentReelTrack[data-reel-row="2"] {
-    animation: fragmentReelReverse 94s linear infinite;
-  }
-
   .fragmentReelPhoto::before {
     animation: fragmentCardScan 15s linear infinite;
   }
@@ -1119,15 +1111,6 @@
   .fragmentReelViewport::after {
     animation: fragmentDataRail 8s linear infinite;
   }
-}
-
-@keyframes fragmentReelForward {
-  to { transform: translate3d(-50%, 0, 0); }
-}
-
-@keyframes fragmentReelReverse {
-  from { transform: translate3d(-50%, 0, 0); }
-  to { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes fragmentSwitchScan {
@@ -1315,10 +1298,6 @@
   }
 
   .fragmentReelViewport::-webkit-scrollbar { display: none; }
-
-  .fragmentReelViewport:active .fragmentReelTrack {
-    animation-play-state: paused;
-  }
 
   .fragmentReelViewport::after {
     position: absolute;

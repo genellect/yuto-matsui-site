@@ -83,6 +83,23 @@ for (const route of ["/","/en/"]) {
   });
 }
 
+// iPhone Safari leaves a CSS-animated row blank where it was off screen when the animation began, so the
+// rows move by a per-frame transform instead. Holding a row stops it; reduced motion leaves it still.
+test('Mobile Original reel moves by a per-frame transform, holds on touch and rests for reduced motion',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await page.goto('/');
+  const section=page.locator('#fragments');await section.scrollIntoViewIfNeeded();
+  const rows=section.locator('[data-reel-row]');
+  const transforms=()=>rows.evaluateAll(list=>list.map(el=>(el as HTMLElement).style.transform));
+  expect(await rows.evaluateAll(list=>list.reduce((n,el)=>n+el.getAnimations().length,0))).toBe(0);
+  const before=await transforms();await expect.poll(transforms).not.toEqual(before);
+  const viewport=rows.first().locator('..');
+  await viewport.dispatchEvent('mousedown');const held=await transforms();await page.waitForTimeout(400);
+  expect((await transforms())[0]).toBe(held[0]);
+  await viewport.dispatchEvent('mouseup');await expect.poll(async()=>(await transforms())[0]).not.toBe(held[0]);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect.poll(transforms).toEqual(['','']);
+});
+
 test.describe('iPhone-sized touch gestures',()=>{
   test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   test('horizontal drag keeps its position and vertical touch scroll remains native',async({page,context},info)=>{

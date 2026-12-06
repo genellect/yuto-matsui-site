@@ -75,9 +75,10 @@ type ReelPhoto = (typeof mobileFragmentRows)[number][number];
 // Shared with the EN page, which passes its own captions.
 export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, label = fragmentCopy.fragmentMobileReel }: { currentPhoto: string; rows?: readonly (readonly ReelPhoto[])[]; label?: string }) {
   const reel = useRef<HTMLDivElement>(null);
-  // The tracks move by CSS transform only. WebKit re-checks lazy images on scroll and layout, not on a
-  // compositor-driven transform, so a lazy photo that slides in while the page is still stays an empty
-  // frame (iPhone Safari). Once the reel is near the viewport, every photo loads eagerly instead.
+  // Progress of each row through one loop (one photo group), in px. Shared by the motion loop and the
+  // effect that brings the current photo into view.
+  const offsets = useRef<number[]>([]);
+  // Photos load eagerly once the reel is near the viewport, so a photo is ready before it slides in.
   // A hidden reel (Desktop, display:none) never intersects, so it fetches nothing.
   const [nearViewport, setNearViewport] = useState(false);
   useEffect(() => {
@@ -89,16 +90,92 @@ export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, la
     observer.observe(root);
     return () => observer.disconnect();
   }, [nearViewport]);
+
+  // The rows move by a transform written every frame, not by a CSS animation. iPhone Safari paints a
+  // CSS-animated layer inside the scrolling row only where it was visible when the animation started,
+  // so photos that slid in later stayed blank. A per-frame transform is laid out and painted like any
+  // other change. It runs only while the reel is on screen and motion is allowed; touching a row holds it.
+  useEffect(() => {
+    const root = reel.current;
+    if (!root) return;
+    const tracks = Array.from(root.querySelectorAll<HTMLElement>(`.${styles.fragmentReelTrack}`));
+    const held = new Set<HTMLElement>();
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    let onScreen = false;
+    let frame = 0;
+    let last = 0;
+
+    const place = () => {
+      tracks.forEach((track, index) => {
+        const loop = track.scrollWidth / 2;
+        if (!loop) return;
+        const offset = ((offsets.current[index] ?? 0) % loop + loop) % loop;
+        offsets.current[index] = offset;
+        const x = track.dataset.reelRow === "2" ? offset - loop : -offset;
+        track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      });
+    };
+    const step = (now: number) => {
+      const elapsed = last ? Math.min(now - last, 64) : 0;
+      last = now;
+      tracks.forEach((track, index) => {
+        if (held.has(track.parentElement!)) return;
+        const loop = track.scrollWidth / 2;
+        const seconds = track.dataset.reelRow === "2" ? 94 : 82;
+        offsets.current[index] = (offsets.current[index] ?? 0) + (elapsed / 1000) * (loop / seconds);
+      });
+      place();
+      frame = requestAnimationFrame(step);
+    };
+    const update = () => {
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (reducedMotion.matches) {
+        tracks.forEach((track) => { track.style.transform = ""; });
+        return;
+      }
+      place();
+      if (onScreen && document.visibilityState === "visible") frame = requestAnimationFrame(step);
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      onScreen = entries.some((entry) => entry.isIntersecting);
+      update();
+    });
+    observer.observe(root);
+    const hold = (event: Event) => { held.add(event.currentTarget as HTMLElement); };
+    const release = (event: Event) => { held.delete(event.currentTarget as HTMLElement); };
+    const viewports = tracks.map((track) => track.parentElement!);
+    viewports.forEach((viewport) => {
+      viewport.addEventListener("touchstart", hold, { passive: true });
+      viewport.addEventListener("mousedown", hold);
+      ["touchend", "touchcancel", "mouseup", "mouseleave"].forEach((type) => viewport.addEventListener(type, release));
+    });
+    reducedMotion.addEventListener("change", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      viewports.forEach((viewport) => {
+        viewport.removeEventListener("touchstart", hold);
+        viewport.removeEventListener("mousedown", hold);
+        ["touchend", "touchcancel", "mouseup", "mouseleave"].forEach((type) => viewport.removeEventListener(type, release));
+      });
+      reducedMotion.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
   useEffect(() => {
     if (!matchMedia("(max-width: 700px)").matches) return;
     const photo = reel.current?.querySelector<HTMLElement>(`[data-reel-slot="${currentPhoto}"]`);
     const track = photo?.closest<HTMLElement>(`.${styles.fragmentReelTrack}`);
     if (!photo || !track) return;
-    const loopWidth = track.scrollWidth / 2;
     const distance = photo.offsetLeft - Math.max(0, (reel.current!.clientWidth - photo.offsetWidth) / 2);
-    const fraction = Math.max(0, distance / loopWidth);
-    const reverse = track.dataset.reelRow === "2";
-    track.style.animationDelay = `${-(reverse ? 1 - fraction : fraction) * (reverse ? 94 : 82)}s`;
+    const index = Array.from(reel.current!.querySelectorAll(`.${styles.fragmentReelTrack}`)).indexOf(track);
+    const loop = track.scrollWidth / 2;
+    // Forward rows show the photo at offset = distance; the reverse row at x = -distance.
+    offsets.current[index] = track.dataset.reelRow === "2" ? loop - Math.max(0, distance) : Math.max(0, distance);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) photo.parentElement?.parentElement?.parentElement?.scrollTo({left:photo.offsetLeft});
   }, [currentPhoto]);
   return (
