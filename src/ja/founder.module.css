@@ -1104,6 +1104,14 @@
     animation: fragmentSequenceProgress 9s linear forwards;
   }
 
+  .fragmentReelTrack[data-reel-row="1"] {
+    animation: fragmentReelForward 82s linear infinite;
+  }
+
+  .fragmentReelTrack[data-reel-row="2"] {
+    animation: fragmentReelReverse 94s linear infinite;
+  }
+
   .fragmentReelPhoto::before {
     animation: fragmentCardScan 15s linear infinite;
   }
@@ -1111,6 +1119,15 @@
   .fragmentReelViewport::after {
     animation: fragmentDataRail 8s linear infinite;
   }
+}
+
+@keyframes fragmentReelForward {
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes fragmentReelReverse {
+  from { transform: translate3d(-50%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes fragmentSwitchScan {
@@ -1299,6 +1316,10 @@
 
   .fragmentReelViewport::-webkit-scrollbar { display: none; }
 
+  .fragmentReelViewport:active .fragmentReelTrack {
+    animation-play-state: paused;
+  }
+
   .fragmentReelViewport::after {
     position: absolute;
     right: 0;
@@ -1320,6 +1341,10 @@
     align-items: stretch;
   }
 
+  .fragmentReelTrack {
+    will-change: transform;
+  }
+
   .fragmentReelGroup {
     flex: none;
     gap: 10px;
@@ -1329,7 +1354,9 @@
   .fragmentReelPhoto {
     position: relative;
     flex: none;
-    height: clamp(190px, 28vw, 248px);
+    --reel-photo-height: clamp(190px, 28vw, 248px);
+    width: calc(var(--reel-photo-height) * var(--reel-ratio));
+    height: var(--reel-photo-height);
     margin: 0;
     overflow: hidden;
     background: #e9eff1;
@@ -1363,7 +1390,7 @@
   }
 
   .fragmentReelTrack[data-reel-row="2"] .fragmentReelPhoto {
-    height: clamp(164px, 25vw, 220px);
+    --reel-photo-height: clamp(164px, 25vw, 220px);
   }
 
   .fragmentReelPicture,
@@ -1482,11 +1509,11 @@
   }
 
   .fragmentReelPhoto {
-    height: clamp(176px, 48vw, 216px);
+    --reel-photo-height: clamp(176px, 48vw, 216px);
   }
 
   .fragmentReelTrack[data-reel-row="2"] .fragmentReelPhoto {
-    height: clamp(150px, 41vw, 188px);
+    --reel-photo-height: clamp(150px, 41vw, 188px);
   }
 
   .fragmentSignalField {

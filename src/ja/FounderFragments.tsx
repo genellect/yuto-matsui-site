@@ -2,6 +2,7 @@
 
 import { fragmentCopy, fragmentSpreads, fragmentPhotos, mobileFragmentRows } from "../content/ja";
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./founder.module.css";
 import { FragmentFilm, FragmentFilmAtmosphere } from "../shared/fragment-film/FragmentFilm";
@@ -75,7 +76,9 @@ type ReelPhoto = (typeof mobileFragmentRows)[number][number];
 // Shared with the EN page, which passes its own captions.
 export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, label = fragmentCopy.fragmentMobileReel }: { currentPhoto: string; rows?: readonly (readonly ReelPhoto[])[]; label?: string }) {
   const reel = useRef<HTMLDivElement>(null);
-  // Photos load eagerly once the reel is near the viewport, so a photo is ready before it slides in.
+  // The tracks move by CSS transform only. WebKit re-checks lazy images on scroll and layout, not on a
+  // compositor-driven transform, so a lazy photo that slides in while the page is still stays an empty
+  // frame (iPhone Safari). Once the reel is near the viewport, every photo loads eagerly instead.
   // A hidden reel (Desktop, display:none) never intersects, so it fetches nothing.
   const [nearViewport, setNearViewport] = useState(false);
   useEffect(() => {
@@ -87,118 +90,17 @@ export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, la
     observer.observe(root);
     return () => observer.disconnect();
   }, [nearViewport]);
-
-  // Each row moves by scrolling its own viewport (scrollLeft), the same scroll a swipe uses. Nothing is
-  // transformed, so every photo stays inside the row's scrollable area at a positive position.
-  // iPhone Safari paints only that area of a scrolling row: the earlier transform carried the reverse row
-  // to the left of it (negative positions), and the photos that entered from there stayed blank.
-  // The second group repeats the first, so a row wraps by one group width without a visible jump.
-  // Motion stops off screen, in a hidden tab, under reduced motion, and while the visitor scrolls a row.
-  const positions = useRef<number[]>([]);
-  useEffect(() => {
-    const root = reel.current;
-    if (!root) return;
-    const viewports = Array.from(root.querySelectorAll<HTMLElement>(`.${styles.fragmentReelViewport}`));
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    const written = viewports.map(() => -1);
-    const resumeAt = viewports.map(() => 0);
-    const touching = new Set<HTMLElement>();
-    let onScreen = false;
-    let frame = 0;
-    let last = 0;
-
-    // The track holds the group twice; one loop is half of it.
-    const loopWidth = (viewport: HTMLElement) => ((viewport.firstElementChild as HTMLElement | null)?.scrollWidth ?? 0) / 2;
-    const reverse = (index: number) => (viewports[index].firstElementChild as HTMLElement | null)?.dataset.reelRow === "2";
-    const write = (index: number) => {
-      const viewport = viewports[index];
-      const loop = loopWidth(viewport);
-      if (!loop) return;
-      // Forward rows run over [0, loop); the reverse row over (0, loop] so its start shows the repeat.
-      let position = positions.current[index] ?? (reverse(index) ? loop : 0);
-      position = ((position % loop) + loop) % loop;
-      if (reverse(index) && position === 0) position = loop;
-      positions.current[index] = position;
-      // Fractional where the browser keeps it (smoother); Safari rounds to whole pixels.
-      const next = Math.round(position * 100) / 100;
-      if (next !== written[index]) {
-        written[index] = next;
-        viewport.scrollLeft = next;
-      }
-    };
-    const step = (now: number) => {
-      const elapsed = last ? Math.min(now - last, 64) : 0;
-      last = now;
-      viewports.forEach((viewport, index) => {
-        if (touching.has(viewport) || now < resumeAt[index]) return;
-        const loop = loopWidth(viewport);
-        const speed = loop / (reverse(index) ? 94 : 82);
-        positions.current[index] = (positions.current[index] ?? (reverse(index) ? loop : 0)) + (reverse(index) ? -1 : 1) * speed * elapsed / 1000;
-        write(index);
-      });
-      frame = requestAnimationFrame(step);
-    };
-    const update = () => {
-      cancelAnimationFrame(frame);
-      last = 0;
-      if (reducedMotion.matches || !onScreen || document.visibilityState !== "visible") return;
-      viewports.forEach((_, index) => write(index));
-      frame = requestAnimationFrame(step);
-    };
-
-    // A scroll the loop did not write is the visitor's: follow it and wait until it settles.
-    const onScroll = (event: Event) => {
-      const index = viewports.indexOf(event.currentTarget as HTMLElement);
-      const viewport = viewports[index];
-      if (Math.abs(viewport.scrollLeft - written[index]) < 1) return;
-      written[index] = viewport.scrollLeft;
-      positions.current[index] = viewport.scrollLeft;
-      resumeAt[index] = performance.now() + 1200;
-    };
-    const hold = (event: Event) => { touching.add(event.currentTarget as HTMLElement); };
-    const release = (event: Event) => {
-      const viewport = event.currentTarget as HTMLElement;
-      touching.delete(viewport);
-      resumeAt[viewports.indexOf(viewport)] = performance.now() + 1200;
-    };
-    const releaseTypes = ["touchend", "touchcancel", "mouseup", "mouseleave"] as const;
-    viewports.forEach((viewport) => {
-      viewport.addEventListener("scroll", onScroll, { passive: true });
-      viewport.addEventListener("touchstart", hold, { passive: true });
-      viewport.addEventListener("mousedown", hold);
-      releaseTypes.forEach((type) => viewport.addEventListener(type, release));
-    });
-    const observer = new IntersectionObserver((entries) => {
-      onScreen = entries.some((entry) => entry.isIntersecting);
-      update();
-    });
-    observer.observe(root);
-    reducedMotion.addEventListener("change", update);
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      viewports.forEach((viewport) => {
-        viewport.removeEventListener("scroll", onScroll);
-        viewport.removeEventListener("touchstart", hold);
-        viewport.removeEventListener("mousedown", hold);
-        releaseTypes.forEach((type) => viewport.removeEventListener(type, release));
-      });
-      reducedMotion.removeEventListener("change", update);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
-
-  // Coming back from 3D, bring the photo that was showing there into the middle of its row.
   useEffect(() => {
     if (!matchMedia("(max-width: 700px)").matches) return;
     const photo = reel.current?.querySelector<HTMLElement>(`[data-reel-slot="${currentPhoto}"]`);
-    const viewport = photo?.closest<HTMLElement>(`.${styles.fragmentReelViewport}`);
-    if (!photo || !viewport) return;
-    const index = Array.from(reel.current!.querySelectorAll(`.${styles.fragmentReelViewport}`)).indexOf(viewport);
-    const position = Math.max(0, photo.offsetLeft - Math.max(0, (viewport.clientWidth - photo.offsetWidth) / 2));
-    positions.current[index] = position;
-    viewport.scrollLeft = position;
+    const track = photo?.closest<HTMLElement>(`.${styles.fragmentReelTrack}`);
+    if (!photo || !track) return;
+    const loopWidth = track.scrollWidth / 2;
+    const distance = photo.offsetLeft - Math.max(0, (reel.current!.clientWidth - photo.offsetWidth) / 2);
+    const fraction = Math.max(0, distance / loopWidth);
+    const reverse = track.dataset.reelRow === "2";
+    track.style.animationDelay = `${-(reverse ? 1 - fraction : fraction) * (reverse ? 94 : 82)}s`;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) photo.parentElement?.parentElement?.parentElement?.scrollTo({left:photo.offsetLeft});
   }, [currentPhoto]);
   return (
     <div ref={reel} className={styles.fragmentMobileReel} aria-label={label}>
@@ -218,7 +120,9 @@ export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, la
                     data-reel-slot={photo.key}
                     data-reel-role={photo.role}
                     data-tone={photo.tone}
-                    style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
+                    // Width is stated as height × ratio. Left to aspect-ratio inside the max-content rows,
+                    // iPhone Safari sized each photo group wider than its photos, leaving a blank at every loop seam.
+                    style={{ "--reel-ratio": photo.width / photo.height } as CSSProperties}
                   >
                     <picture className={styles.fragmentReelPicture}>
                       <source

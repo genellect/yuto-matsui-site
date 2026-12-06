@@ -83,27 +83,30 @@ for (const route of ["/","/en/"]) {
   });
 }
 
-// The rows move by scrolling their own viewports, never by a transform: iPhone Safari paints only the
-// scrollable area of a row, and a transform carried photos outside it, where they stayed blank.
-// Every photo must stay inside that area; holding a row stops it; reduced motion leaves it still.
-test('Mobile Original reel scrolls its rows, keeps every photo in the scrollable area and rests for reduced motion',async({page})=>{
-  await page.setViewportSize({width:390,height:844});await page.goto('/');
-  const section=page.locator('#fragments');await section.scrollIntoViewIfNeeded();
-  const rows=section.locator('[data-reel-row]');
-  const state=()=>rows.evaluateAll(list=>list.map(el=>({left:el.parentElement!.scrollLeft,transform:getComputedStyle(el).transform,animations:el.getAnimations().length,
-    minLeft:Math.min(...[...el.querySelectorAll<HTMLElement>('[data-reel-slot]')].map(slot=>slot.offsetLeft))})));
-  for(const row of await state()){expect(row.transform).toBe('none');expect(row.animations).toBe(0);expect(row.minLeft).toBeGreaterThanOrEqual(0);}
-  const lefts=async()=>(await state()).map(row=>row.left);
-  // The reverse row starts at the repeat of its photos (scrollLeft > 0) once the reel is on screen.
-  await expect.poll(async()=>(await lefts())[1]).toBeGreaterThan(0);
-  const before=await lefts();await expect.poll(async()=>{const now=await lefts();return now[0]>before[0]&&now[1]<before[1];}).toBe(true);
-  const viewport=rows.first().locator('..');
-  await viewport.dispatchEvent('mousedown');const held=(await lefts())[0];await page.waitForTimeout(400);
-  expect((await lefts())[0]).toBe(held);
-  await viewport.dispatchEvent('mouseup');await expect.poll(async()=>(await lefts())[0],{timeout:5000}).not.toBe(held);
-  await page.emulateMedia({reducedMotion:'reduce'});
-  const still=await lefts();await page.waitForTimeout(500);expect(await lefts()).toEqual(still);
-});
+// The reel repeats one photo group twice and loops by one group width. Each photo states its width as
+// height × ratio, so a group is exactly its photos, gaps and end padding: no blank at the loop seam.
+// (Left to aspect-ratio inside max-content rows, iPhone Safari sized the groups wider than their photos.)
+for (const route of ["/","/en/"]) {
+  test(`Mobile Original reel groups end at their last photo ${route}`,async({page})=>{
+    for(const [width,height] of [[320,568],[390,844],[430,932],[700,900]]){
+      await page.setViewportSize({width,height});await page.goto(route);
+      const rows=await page.locator('#fragments [data-reel-row]').evaluateAll(tracks=>tracks.map(track=>{
+        const groups=[...track.children] as HTMLElement[];
+        return groups.map(group=>{
+          const style=getComputedStyle(group);const photos=[...group.children] as HTMLElement[];
+          const sum=photos.reduce((total,photo)=>total+photo.getBoundingClientRect().width,0)+parseFloat(style.columnGap)*(photos.length-1)+parseFloat(style.paddingRight);
+          const ratioError=Math.max(...photos.map(photo=>{const box=photo.getBoundingClientRect();return Math.abs(box.width-box.height*Number(getComputedStyle(photo).getPropertyValue('--reel-ratio')));}));
+          return {width:group.getBoundingClientRect().width,sum,ratioError,explicit:photos.every(photo=>photo.style.getPropertyValue('--reel-ratio')!=='')};
+        });
+      }));
+      for(const groups of rows){
+        expect(groups).toHaveLength(2);
+        for(const group of groups){expect(group.explicit).toBe(true);expect(Math.abs(group.width-group.sum)).toBeLessThan(1);expect(group.ratioError).toBeLessThan(1);}
+        expect(Math.abs(groups[0].width-groups[1].width)).toBeLessThan(0.5);
+      }
+    }
+  });
+}
 
 test.describe('iPhone-sized touch gestures',()=>{
   test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
