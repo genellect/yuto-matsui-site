@@ -32,10 +32,10 @@ function GitHubIcon() {
 // The top page's menu items, pointing back to the top page; Contact is the current page.
 const mobileMenuLinks = [
   { label: pageCopy.navExpertise, href: "/#expertise" },
-  { label: pageCopy.navStory, href: "/#story" },
   { label: pageCopy.navProducts, href: "/#products" },
-  { label: pageCopy.navCredentials, href: "/#experience" },
+  { label: pageCopy.navWork, href: "/#work" },
   { label: pageCopy.navMedia, href: "/#media" },
+  { label: pageCopy.navStory, href: "/#story" },
   { label: pageCopy.navOffHours, href: "/#off-hours" },
   { label: pageCopy.navContact, href: "/contact/", current: true }
 ] as const;
@@ -55,10 +55,10 @@ export function ContactHeader() {
         </div>
         <nav className={founder.navigation} aria-label={pageCopy.navigationLabel}>
           <a href="/#expertise">{pageCopy.navExpertise}</a>
-          <a href="/#story">{pageCopy.navStory}</a>
           <a href="/#products">{pageCopy.navProducts}</a>
-          <a href="/#experience">{pageCopy.navCredentials}</a>
+          <a href="/#work">{pageCopy.navWork}</a>
           <a href="/#media">{pageCopy.navMedia}</a>
+          <a href="/#story">{pageCopy.navStory}</a>
           <a href="/#off-hours">{pageCopy.navOffHours}</a>
           <a href="/contact/" aria-current="page">{pageCopy.navContact}</a>
           <span className={founder.desktopLanguageSwitch} aria-label={pageCopy.languageLabel}>

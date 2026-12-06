@@ -22,7 +22,7 @@ JPのExpertiseは2026-12-01にオーナーの指示で作り直した。清潔�
 
 ENのExpertiseは専門性を把握するための3列構成。ENも3分野の一覧性を優先し、独自のセリフ書体・パール系背景・アクセント色を保つ。900px以下は1列。写真を先頭に置く順序と余白はMobileでも共通。
 
-Experienceは年数・分野・Focusの読み取りを優先する。Off hoursは写真と短い本文を主役とし、拡大ビューアーを設けない。FRAGMENTSとProductsの既存3D実装は保持し、新しいカードには常時動く演出を追加しない。ENのFRAGMENTSはExperienceとStatementの間を維持する。
+Experience（JPの見出しはWork）は分野・Focusの読み取りを優先する。JPは経験年数を載せない（2026-12-06）。ENは年数も示す。Off hoursは写真と短い本文を主役とし、拡大ビューアーを設けない。FRAGMENTSとProductsの既存3D実装は保持し、新しいカードには常時動く演出を追加しない。ENのFRAGMENTSはExperienceとStatementの間を維持する。
 
 ## 初期表示と確認
 
