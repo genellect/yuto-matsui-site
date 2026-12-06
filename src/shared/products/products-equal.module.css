@@ -94,7 +94,10 @@
 /* JP-only image replacement and repository links; preserve card styling. */
 .world[data-language="ja"] .product[data-product="cytellect"] .media { background: #edf0ee; }
 .world[data-language="ja"] .product[data-product="cytellect"] .still img { object-fit: contain; object-position: center; }
-.world[data-language="ja"] .product:is([data-product="cytellect"], [data-product="topos"]) .destination { padding-right: 62px; }
+/* JP link rows read the same at every width: the GitHub icon, then the arrow at the right edge. */
+.world[data-language="ja"] .product:is([data-product="cytellect"], [data-product="topos"]) .destination { padding-right: 0; }
+.world[data-language="ja"] .repository { right: 64px; }
+@media (max-width: 540px) { .world[data-language="ja"] .repository { right: 62px; } }
 .repository { position: absolute; bottom: 23px; right: 24px; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; color: inherit; opacity: .7; border-radius: 50%; }
 .repository svg { width: 20px; height: 20px; }
 .repository:hover { opacity: 1; background: #80808018; }
@@ -118,21 +121,30 @@
      the posters. Their titles take the height they need; the 112px reserve lined up two titles side by side. */
   .world[data-language="ja"] .product:not([data-product="cytellect"]) .media { aspect-ratio: 2 / 1; }
   .world[data-language="ja"] .product:not([data-product="cytellect"]) .title { min-height: 0; }
-  /* In a row of three, every arrow ends at the same right edge; the GitHub icon sits just left of it. */
-  .world[data-language="ja"] .product:is([data-product="cytellect"], [data-product="topos"]) .destination { padding-right: 0; }
-  .world[data-language="ja"] .repository { right: 64px; }
 }
 /* JP cards are white, as the rest of the JP page (the Work card's edge and shadow). Type, spacing and
    shape stay as they are. Gold and silver keep their rule (see docs/design-language.md), in tones deep
    enough to read on white. */
-.world[data-language="ja"] .stage { background: #fff; color: #101c2b; box-shadow: inset 0 0 0 1px rgba(36, 80, 117, .13), 0 12px 34px rgba(40, 80, 114, .055); }
+.world[data-language="ja"] .stage { background: #fff; color: #101c2b; box-shadow: 0 12px 34px rgba(40, 80, 114, .055); }
+/* The edge is drawn above the images too, so every card keeps one unbroken outline. */
+.world[data-language="ja"] .stage::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(36, 80, 117, .13); pointer-events: none; }
 .world[data-language="ja"] .recognition, .world[data-language="ja"] .recognition strong { color: #101c2b; }
 .world[data-language="ja"] .destination { border-top-color: rgba(22, 47, 76, .14); }
 .world[data-language="ja"] .destination:focus-visible { outline-color: #4c7bce; }
-.world[data-language="ja"] .recognition .honor { color: #7f5a10; }
-.world[data-language="ja"] .recognition .honor[data-tier="silver"] { color: #5c6370; }
+.world[data-language="ja"] .recognition .honor { color: #7d5700; }
+.world[data-language="ja"] .recognition .honor[data-tier="silver"] { color: #3a4452; }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .world[data-language="ja"] .recognition .honor { background: linear-gradient(100deg, #8f6714 0%, #7f5a10 55%, #6f4e0c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .world[data-language="ja"] .recognition .honor[data-tier="silver"] { background: linear-gradient(100deg, #6b7280 0%, #5c6370 55%, #4b5260 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .world[data-language="ja"] .recognition .honor { background: linear-gradient(100deg, #8c6200 0%, #7d5700 55%, #6f4e0c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .world[data-language="ja"] .recognition .honor[data-tier="silver"] { background: linear-gradient(100deg, #4a5566 0%, #3a4452 55%, #2f3946 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 }
 @media (forced-colors: active) { .world[data-language="ja"] .recognition .honor { background: none; color: LinkText; } }
+/* JP pause: a quiet icon in the bottom-right corner of the Interactive image. The stage is the query
+   container, so the icon follows the image's height at each breakpoint; it sits above the card link. */
+.world[data-language="ja"] .product[data-product="interactive"] > .stage { container-type: inline-size; }
+.cornerMotion { --media-h: 66.667cqw; position: absolute; z-index: 5; top: calc(var(--media-h) - 50px); right: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+.cornerMotion span { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 50%; background: rgba(8, 15, 29, .42); opacity: .72; transition: opacity 200ms ease; }
+.cornerMotion:hover span, .cornerMotion:focus-visible span { opacity: 1; }
+.cornerMotion:focus-visible { outline: 2px solid #a7dfff; outline-offset: -2px; border-radius: 50%; }
+@media (min-width: 541px) and (max-width: 1000px) { .cornerMotion { --media-h: 56.25cqw; } }
+@media (min-width: 1001px) { .cornerMotion { --media-h: 50cqw; } }
+@media (prefers-reduced-motion: reduce) { .cornerMotion { display: none; } }

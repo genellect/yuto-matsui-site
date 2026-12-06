@@ -108,6 +108,11 @@ export function FounderProducts({ products, language = "ja" }: { products: reado
                   </a>
                 )}
                 </div>
+                {!english && product.key === "interactive" && (
+                  <button className={styles.cornerMotion} type="button" aria-pressed={paused} aria-label={paused ? jaControls.resumeProducts : jaControls.pauseProducts} onClick={() => setPaused(!paused)}>
+                    <span aria-hidden="true">{paused ? jaControls.productPlaySymbol : jaControls.productPauseSymbol}</span>
+                  </button>
+                )}
               </div>
               {secondary.length > 0 && <nav className={styles.secondary} aria-label={english ? `${product.label} links` : `${product.label}へのリンク`}>
                 {secondary.map((link) => {
