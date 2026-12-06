@@ -110,6 +110,10 @@
   .world[data-language="ja"] .product[data-product="cytellect"] { grid-column: 1 / -1; }
   .world[data-language="ja"] .product[data-product="cytellect"] > .stage { display: grid; grid-template-columns: minmax(0, 1fr) max((100% - 44px) / 3 + 22px, 400px); }
   .world[data-language="ja"] .product[data-product="cytellect"] .media { width: 100%; aspect-ratio: 2 / 1; align-self: stretch; }
+  /* The supporting three are shorter only through their images: 2:1 instead of 3:2, the native ratio of
+     the posters. Their titles take the height they need; the 112px reserve lined up two titles side by side. */
+  .world[data-language="ja"] .product:not([data-product="cytellect"]) .media { aspect-ratio: 2 / 1; }
+  .world[data-language="ja"] .product:not([data-product="cytellect"]) .title { min-height: 0; }
   /* In a row of three, every arrow ends at the same right edge; the GitHub icon sits just left of it. */
   .world[data-language="ja"] .product:is([data-product="cytellect"], [data-product="topos"]) .destination { padding-right: 0; }
   .world[data-language="ja"] .repository { right: 64px; }

@@ -21,7 +21,7 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 書体：Inter と日本語のsystem font（Desktop、901px以上では Noto Sans JP を優先）。
 - focus：`outline: 3px solid #316fd7; outline-offset: 4px`。
 - セクション順：Hero → Expertise → FRAGMENTS → Products → Work → Credentials → Media → Story（essay） → Off hours → Contact CTA。Storyは長文なので後半に置く。Workは分野とFocusだけを示し、経験年数は載せない。（オーナーの指示、2026-12-06）
-- Products（プロダクト紹介）：1001px以上では、cytellectを主役として1段目の全幅に横向きで置き（画像は元の2:1、文字は右の列）、Topos・COMPASS Interactive・COMPASSを2段目に3列で並べる。カードの見た目・文字の大きさ・余白・画像の3:2は従来のまま変えず、変えるのは並べ方だけ。1000px以下は従来どおり1列。ToposにはチームとProject Managerの役割表記を載せない。（オーナーの指示、2026-12-06）
+- Products（プロダクト紹介）：1001px以上では、cytellectを主役として1段目の全幅に横向きで置き（画像は元の2:1、文字は右の列）、Topos・COMPASS Interactive・COMPASSを2段目に3列で並べる。2段目の3つは画像を2:1にして縦幅を縮める。カードの見た目・文字の大きさ・余白は従来のまま変えない。1000px以下は従来どおり1列。ToposにはチームとProject Managerの役割表記を載せない。（オーナーの指示、2026-12-06）
 - Media（掲載）：第三者の記事を、1件を1段にした記事として示す。主役は写真ではなく記事で、写真の横に媒体名・日付・見出しを見出しの大きさで置く。置くのは写真、媒体名、日付、見出しだけで、説明文は書かない。写真は幅をそろえ、切り抜かず元の縦横比のまま見せる。写真の板・影・遠近はExpertiseと同じ（`DepthCard depth="expertise"`）。分野色は媒体名と段を締める線の2か所だけ。線は写真の下端にそろえ、矢印はその線の右端に置く。pointerを置いたときの反応は矢印だけで、見出しに下線は出さない。900px以下は横に並べる幅がないので、写真の下に文字を置く。撮影者の表記は写真の右下に置く。
 
 ## EN（`/en/`、`src/en/english-founder.module.css`）
