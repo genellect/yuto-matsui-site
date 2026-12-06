@@ -100,3 +100,19 @@
 .repository:hover { opacity: 1; background: #80808018; }
 .repository:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 540px) { .repository { right: 22px; bottom: 21px; } }
+/* JP Desktop: only the arrangement changes. cytellect takes the whole first row of a three-column grid;
+   the other three share the second row. Card styling, type, spacing and the 3:2 images stay as they are. */
+@media (min-width: 1001px) {
+  .world[data-language="ja"] .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* The list rows were reserved so two lists side by side lined up; no two lists sit side by side now. */
+  .world[data-language="ja"] .recognition { min-height: 0; }
+  /* The poster spans two columns at its own 2:1; the copy column keeps at least 400px. */
+  .world[data-language="ja"] .product[data-product="cytellect"] { grid-column: 1 / -1; }
+  .world[data-language="ja"] .product[data-product="cytellect"] > .stage { display: grid; grid-template-columns: minmax(0, 1fr) max((100% - 44px) / 3 + 22px, 400px); }
+  .world[data-language="ja"] .product[data-product="cytellect"] .media { width: 100%; aspect-ratio: 2 / 1; align-self: stretch; }
+  /* In a row of three, every arrow ends at the same right edge; the GitHub icon sits just left of it. */
+  .world[data-language="ja"] .product:is([data-product="cytellect"], [data-product="topos"]) .destination { padding-right: 0; }
+  .world[data-language="ja"] .repository { right: 64px; }
+  /* The pause control keeps its look and its 13px gap, under the Interactive card it stops. */
+  .world[data-language="ja"] .motion { position: absolute; top: 100%; right: calc((100% - 44px) / 3 + 22px); }
+}
