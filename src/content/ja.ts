@@ -497,6 +497,7 @@ export const pageCopy = {
   "navStory": "Story",
   "navProducts": "Products",
   "navCredentials": "Credentials",
+  "navMedia": "Media",
   "navOffHours": "Off Hours",
   "navContact": "Contact",
   "languageLabel": "言語切替",

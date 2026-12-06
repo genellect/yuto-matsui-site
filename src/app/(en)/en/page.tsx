@@ -1,7 +1,6 @@
 import { site } from "../../../site";
 import { pageCopy } from "../../../content/en";
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
 import Image from "next/image";
 import { FounderJapaneseLink } from "../../../shared/JapaneseLink";
 import { FounderProducts } from "../../../shared/products/FounderProducts";
@@ -115,6 +114,8 @@ export default function EnglishFounderPage() {
           <a href="#statement">{pageCopy.navStatement}</a>
           <a href="#work">{pageCopy.navWork}</a>
           <a href="#experience">{pageCopy.navExperience}</a>
+          <a href="#media">{pageCopy.navMedia}</a>
+          <a href="#off-hours">{pageCopy.navOffHours}</a>
           <a href="#contact">{pageCopy.navContact}</a>
           <span className={styles.languageSwitch} aria-label={pageCopy.languageSwitch}>
             <FounderJapaneseLink>{pageCopy.languageSwitch2}</FounderJapaneseLink><span>{pageCopy.languageSwitch3}</span><a href={site.englishPath} aria-current="page">{pageCopy.languageSwitch4}</a>
@@ -153,7 +154,7 @@ export default function EnglishFounderPage() {
               {expertise.map((item, index) => (
                 <DepthCard key={item.number} depth="expertise" editorial className={styles.expertisePlate} data-accent={item.accent} data-order={index + 1} data-spotlight>
                   <DepthVisual className={styles.expertiseImage} data-depth-layer="image">
-                    <Image decoding="sync" loading="eager" src={item.image} alt={item.alt} fill sizes="(min-width: 1100px) 438px, (min-width: 901px) 43vw, (min-width: 641px) 552px, 86vw" />
+                    <Image decoding="sync" loading="eager" src={item.image} alt={item.alt} fill sizes="(min-width: 1300px) 392px, (min-width: 901px) 31vw, (min-width: 641px) 600px, 86vw" />
                     <div className={styles.expertiseNumber} data-depth-layer="detail">{item.number}</div>
                   </DepthVisual>
                   <div className={styles.expertiseCopy} data-depth-layer="copy">
@@ -222,30 +223,36 @@ export default function EnglishFounderPage() {
                 </article>
               ))}
             </div>
-            <div className={styles.press} role="group" aria-labelledby="press-title">
-              <h3 id="press-title" className={styles.pressTitle}>{pageCopy.pressTitle}</h3>
-              <ul className={styles.pressGrid} style={{ "--press-columns": press.map((item) => `minmax(0, ${(item.width / item.height).toFixed(4)}fr)`).join(" ") } as CSSProperties}>
-                {press.map((item) => (
-                  <li key={item.href}>
-                    <DepthCard depth="experience" editorial className={styles.pressItem}>
-                      <DepthVisual className={styles.pressImage} data-depth-layer="image" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
-                        <Image decoding="async" loading="lazy" src={item.image} alt={item.alt} fill sizes="(min-width: 1340px) 624px, (min-width: 901px) 47vw, 92vw" />
-                        {item.credit ? <span className={styles.pressCredit}>{item.credit}</span> : null}
-                      </DepthVisual>
-                      <div className={styles.pressCopy} data-depth-layer="copy">
-                        <p className={styles.pressSource}><strong>{item.outlet}</strong><time dateTime={item.date}>{item.dateLabel}</time></p>
-                        <div className={styles.pressHeadline}>
-                          <h4>
-                            <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.pressHidden}>{pageCopy.pressNewTab}</span></a>
-                          </h4>
-                          <span className={styles.pressArrow} aria-hidden="true">{pageCopy.externalArrow}</span>
-                        </div>
+          </div>
+        </section>
+
+        <section id="media" className={styles.media} aria-labelledby="media-title">
+          <div className={styles.sectionShell}>
+            <header className={styles.sectionHeading}>
+              <p className={styles.sectionIndex}>{pageCopy.mediaIndex}</p>
+              <h2 id="media-title">{pageCopy.mediaTitle}</h2>
+            </header>
+            <ul className={styles.pressGrid}>
+              {press.map((item) => (
+                <li key={item.href}>
+                  <DepthCard depth="experience" editorial className={styles.pressItem}>
+                    <DepthVisual className={styles.pressImage} data-depth-layer="image" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
+                      <Image decoding="async" loading="lazy" src={item.image} alt={item.alt} fill sizes="(min-width: 1300px) 400px, (min-width: 901px) 34vw, (min-width: 641px) 600px, 92vw" />
+                      {item.credit ? <span className={styles.pressCredit}>{item.credit}</span> : null}
+                    </DepthVisual>
+                    <div className={styles.pressCopy} data-depth-layer="copy">
+                      <p className={styles.pressSource}><strong>{item.outlet}</strong><time dateTime={item.date}>{item.dateLabel}</time></p>
+                      <div className={styles.pressHeadline}>
+                        <h3>
+                          <a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}<span className={styles.pressHidden}>{pageCopy.pressNewTab}</span></a>
+                        </h3>
+                        <span className={styles.pressArrow} aria-hidden="true">{pageCopy.externalArrow}</span>
                       </div>
-                    </DepthCard>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                    </div>
+                  </DepthCard>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -299,7 +306,7 @@ export default function EnglishFounderPage() {
         </div>
         <details className={styles.credits}>
           <summary>{pageCopy.credits}</summary>
-          <p>{pageCopy.creditsLifeScience}<a href="https://unsplash.com/photos/white-and-black-microscope-5HbxyB0_DBg" target="_blank" rel="noopener noreferrer">{pageCopy.creditJaronNix}</a>{pageCopy.creditsSoftware}<a href="https://unsplash.com/photos/code-appears-on-a-computer-screen-XG5q_aosoPo" target="_blank" rel="noopener noreferrer">{pageCopy.creditRobWingate}</a>{pageCopy.creditsPersonalAndDevelopment}<a href="https://www.pexels.com/photo/monitor-displaying-lines-of-code-6424583/" target="_blank" rel="noopener noreferrer">{pageCopy.creditNemuelSereti}</a>{pageCopy.creditsEducation}<a href="https://unsplash.com/photos/empty-lecture-hall-with-tiered-seating-and-projector-screen-L5GTAFIeKNA" target="_blank" rel="noopener noreferrer">{pageCopy.creditFabioSasso}</a>{pageCopy.creditsManifestoAndDrive}<a href="https://unsplash.com/photos/a-car-drives-along-a-scenic-mountain-road-e6XJTEz5SfA" target="_blank" rel="noopener noreferrer">{pageCopy.creditZixplore}</a>{pageCopy.creditsShogi}<a href="https://commons.wikimedia.org/wiki/File:Hulic_Shogi-kaikan_Sendagaya_Building_entrance_2024-09-12.jpg" target="_blank" rel="noopener noreferrer">{pageCopy.creditAsanagi}</a>{pageCopy.creditsDna}<a href="https://unsplash.com/photos/gray-laboratory-machine-to8o0bqOA6Q" target="_blank" rel="noopener noreferrer">{pageCopy.creditNci}</a>{pageCopy.creditsMicroscopy}<a href="https://unsplash.com/photos/white-and-black-microscope-on-white-surface-JdtUKqGdqw8" target="_blank" rel="noopener noreferrer">{pageCopy.creditPawel}</a>{pageCopy.creditsPipetting}<a href="https://unsplash.com/photos/person-using-pipette-in-laboratory-wDxFn_dBEC0" target="_blank" rel="noopener noreferrer">{pageCopy.creditCdc}</a>{pageCopy.creditsTerminal}<a href="https://unsplash.com/photos/computer-screen-displaying-code-and-terminal-prompts-N4pwMINNNL8" target="_blank" rel="noopener noreferrer">{pageCopy.creditBernd}</a>{pageCopy.creditsAnalysis}<a href="https://unsplash.com/photos/laptop-screen-displaying-code-and-data-charts-GQOylIn892U" target="_blank" rel="noopener noreferrer">{pageCopy.creditDaniil}</a>{pageCopy.creditsServers}<a href="https://unsplash.com/photos/a-rack-of-servers-in-a-server-room-2JJ3wBHu4_0" target="_blank" rel="noopener noreferrer">{pageCopy.creditKevin}</a>{pageCopy.creditsMicrofluidics}<a href="https://www.oist.jp/image/photograph-microfluidic-devices-microbionanofluidics-unit" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsWafer}<a href="https://www.oist.jp/image/silicon-wafer-deposition-chamber-oist-engineering-section" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsPersonal}</p>
+          <p>{pageCopy.creditsLifeScience}<a href="https://unsplash.com/photos/white-and-black-microscope-5HbxyB0_DBg" target="_blank" rel="noopener noreferrer">{pageCopy.creditJaronNix}</a>{pageCopy.creditsSoftware}<a href="https://www.pexels.com/photo/graph-on-laptop-screen-3912976/" target="_blank" rel="noopener noreferrer">{pageCopy.creditThisIsEngineering}</a>{pageCopy.creditsIntegration}<a href="https://www.pexels.com/photo/close-up-of-modern-robotic-equipment-16544056/" target="_blank" rel="noopener noreferrer">{pageCopy.creditKjBrix}</a>{pageCopy.creditsPersonalAndDevelopment}<a href="https://www.pexels.com/photo/monitor-displaying-lines-of-code-6424583/" target="_blank" rel="noopener noreferrer">{pageCopy.creditNemuelSereti}</a>{pageCopy.creditsEducation}<a href="https://unsplash.com/photos/empty-lecture-hall-with-tiered-seating-and-projector-screen-L5GTAFIeKNA" target="_blank" rel="noopener noreferrer">{pageCopy.creditFabioSasso}</a>{pageCopy.creditsManifestoAndDrive}<a href="https://unsplash.com/photos/a-car-drives-along-a-scenic-mountain-road-e6XJTEz5SfA" target="_blank" rel="noopener noreferrer">{pageCopy.creditZixplore}</a>{pageCopy.creditsShogi}<a href="https://commons.wikimedia.org/wiki/File:Hulic_Shogi-kaikan_Sendagaya_Building_entrance_2024-09-12.jpg" target="_blank" rel="noopener noreferrer">{pageCopy.creditAsanagi}</a>{pageCopy.creditsDna}<a href="https://unsplash.com/photos/gray-laboratory-machine-to8o0bqOA6Q" target="_blank" rel="noopener noreferrer">{pageCopy.creditNci}</a>{pageCopy.creditsMicroscopy}<a href="https://unsplash.com/photos/white-and-black-microscope-on-white-surface-JdtUKqGdqw8" target="_blank" rel="noopener noreferrer">{pageCopy.creditPawel}</a>{pageCopy.creditsPipetting}<a href="https://unsplash.com/photos/person-using-pipette-in-laboratory-wDxFn_dBEC0" target="_blank" rel="noopener noreferrer">{pageCopy.creditCdc}</a>{pageCopy.creditsTerminal}<a href="https://unsplash.com/photos/computer-screen-displaying-code-and-terminal-prompts-N4pwMINNNL8" target="_blank" rel="noopener noreferrer">{pageCopy.creditBernd}</a>{pageCopy.creditsAnalysis}<a href="https://unsplash.com/photos/laptop-screen-displaying-code-and-data-charts-GQOylIn892U" target="_blank" rel="noopener noreferrer">{pageCopy.creditDaniil}</a>{pageCopy.creditsServers}<a href="https://unsplash.com/photos/a-rack-of-servers-in-a-server-room-2JJ3wBHu4_0" target="_blank" rel="noopener noreferrer">{pageCopy.creditKevin}</a>{pageCopy.creditsMicrofluidics}<a href="https://www.oist.jp/image/photograph-microfluidic-devices-microbionanofluidics-unit" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsWafer}<a href="https://www.oist.jp/image/silicon-wafer-deposition-chamber-oist-engineering-section" target="_blank" rel="noopener noreferrer">{pageCopy.creditOist}</a>{pageCopy.creditsPersonal}</p>
         </details>
         <p className={styles.copyright}>{pageCopy.copyright}</p>
       </footer>

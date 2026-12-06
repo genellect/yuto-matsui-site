@@ -56,7 +56,7 @@ export const heroSlides = [
 export const expertise = [
   {
     number: "01",
-    title: "Life Science Research",
+    title: "Molecular Biology Research",
     description:
       "Understanding the molecular mechanisms of neurodegenerative disease through experimental research.",
     image: "/images/founder-portfolio/source/life-science-unsplash.jpg",
@@ -65,12 +65,21 @@ export const expertise = [
   },
   {
     number: "02",
-    title: "AI-Native Development",
+    title: "Software Engineering",
     description:
-      "Expanding the scale of systems one person can design and build with AI.",
-    image: "/images/founder-portfolio/source/software-development-unsplash.jpg",
-    alt: "Software development environment displaying source code",
+      "From requirements to implementation, with no gaps in ownership.",
+    image: "/images/founder-portfolio/source/expertise-systems-pexels-3912976.jpg",
+    alt: "Hands on a laptop showing a signal analysis on a bright desk",
     accent: "signal"
+  },
+  {
+    number: "03",
+    title: "AI Integration",
+    description:
+      "Taking AI past the prototype, into systems people use in their daily work.",
+    image: "/images/founder-portfolio/source/expertise-integration-pexels-16544056.jpg",
+    alt: "A collaborative robot arm working in a bright laboratory",
+    accent: "cyan"
   }
 ] as const;
 
@@ -256,6 +265,8 @@ export const pageCopy = {
   "navigationLabel": "Portfolio navigation",
   "navExpertise": "Expertise",
   "navExperience": "Experience",
+  "navMedia": "Media",
+  "navOffHours": "Off Hours",
   "navFragments": "Fragments",
   "navStatement": "Statement",
   "navWork": "Work",
@@ -283,16 +294,17 @@ export const pageCopy = {
   "evidenceHeading": "As of November 2026",
   "experienceLink": "Development — Yuto Matsui’s GitHub profile (opens in a new tab)",
   "credentialsGrid": "English language credentials",
-  "pressTitle": "In the press",
+  "mediaIndex": "07 / Featured in",
+  "mediaTitle": "MEDIA",
   "pressNewTab": " (opens in a new tab)",
   "statementIndex": "04 / Personal Statement",
   "statementTitle": "Between Life Science and Engineering",
   "statementPortrait": "Yuto Matsui facing the camera",
   "workIndex": "05 / Selected Work",
   "workTitle": "Selected Work",
-  "offHoursIndex": "07 / Away from the desk",
+  "offHoursIndex": "08 / Away from the desk",
   "offHoursTitle": "OFF HOURS",
-  "contactIndex": "08 / Contact",
+  "contactIndex": "09 / Contact",
   "contactTitle": "Get in touch.",
   "contactIntroduction": "I’m always open to thoughtful conversations, collaborations, and new opportunities.",
   "contactIntroduction2": "Feel free to reach out anytime. I’m happy to connect in English and available for Zoom or Google Meet conversations.",
@@ -316,8 +328,10 @@ export const pageCopy = {
   "credits": "Image credits",
   "creditsLifeScience": "Life science: ",
   "creditJaronNix": "Jaron Nix / Unsplash",
-  "creditsSoftware": " · Software development: ",
-  "creditRobWingate": "Rob Wingate / Unsplash",
+  "creditsSoftware": " · Software engineering: ",
+  "creditThisIsEngineering": "ThisIsEngineering / Pexels",
+  "creditsIntegration": " · AI integration: ",
+  "creditKjBrix": "KJ Brix / Pexels",
   "creditsPersonalAndDevelopment": " · Education portrait: Yuto Matsui / personal archive · Experience — Life science: Yuto Matsui / personal archive · Experience — Development: ",
   "creditNemuelSereti": "Nemuel Sereti / Pexels",
   "creditsEducation": " · Experience — Education: ",
@@ -419,6 +433,7 @@ export const mobileLinks = [
   { label: "Statement", href: "#statement" },
   { label: "Selected Work", href: "#work" },
   { label: "Experience", href: "#experience" },
+  { label: "Media", href: "#media" },
   { label: "Off Hours", href: "#off-hours" },
   { label: "Contact", href: "#contact" }
 ] as const;

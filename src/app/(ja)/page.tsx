@@ -21,6 +21,7 @@ const mobileMenuLinks = [
   { label: pageCopy.navStory, href: "#story" },
   { label: pageCopy.navProducts, href: "#products" },
   { label: pageCopy.navCredentials, href: "#experience" },
+  { label: pageCopy.navMedia, href: "#media" },
   { label: pageCopy.navOffHours, href: "#off-hours" },
   { label: pageCopy.navContact, href: "#contact-cta" }
 ] as const;
@@ -74,6 +75,7 @@ export default function FounderPage() {
           <a href="#story">{pageCopy.navStory}</a>
           <a href="#products">{pageCopy.navProducts}</a>
           <a href="#experience">{pageCopy.navCredentials}</a>
+          <a href="#media">{pageCopy.navMedia}</a>
           <a href="#off-hours">{pageCopy.navOffHours}</a>
           <a href="#contact-cta">{pageCopy.navContact}</a>
           <span className={styles.desktopLanguageSwitch} aria-label={pageCopy.languageLabel}>
