@@ -14,13 +14,13 @@ The supporting field images are stored locally to keep the page stable and avoid
 | Expertise — Software engineering (JP from 2026-12-01, EN from 2026-12-06) | ThisIsEngineering | [Graph on Laptop Screen](https://www.pexels.com/photo/graph-on-laptop-screen-3912976/) | Pexels License, checked 2026-12-01 |
 | Expertise — AI integration (JP from 2026-12-01, EN from 2026-12-06) | KJ Brix | [Close-up of Modern Robotic Equipment](https://www.pexels.com/photo/close-up-of-modern-robotic-equipment-16544056/) | Pexels License, checked 2026-12-01 |
 
-The EXPERIENCE section uses one user-supplied photo and two locally stored stock photos:
+The EXPERIENCE section (headed WORK on the JP page since 2026-12-06) uses one user-supplied photo and two locally stored stock photos:
 
 | Use | Creator | Source | License checked |
 |---|---|---|---|
 | Life Science experience | Yuto Matsui | Personal archive | Supplied for this portfolio, 2026-08-28 |
 | Development experience | Nemuel Sereti | [Monitor Displaying Lines of Code](https://www.pexels.com/photo/monitor-displaying-lines-of-code-6424583/) | Pexels License, checked 2026-08-28 |
-| Education experience | Fabio Sasso | [Empty lecture hall with tiered seating and projector screen](https://unsplash.com/photos/empty-lecture-hall-with-tiered-seating-and-projector-screen-L5GTAFIeKNA) | Unsplash License, checked 2026-08-28 |
+| Education experience (JP: shown on the Business card since 2026-12-06, until its photo is replaced) | Fabio Sasso | [Empty lecture hall with tiered seating and projector screen](https://unsplash.com/photos/empty-lecture-hall-with-tiered-seating-and-projector-screen-L5GTAFIeKNA) | Unsplash License, checked 2026-08-28 |
 
 Attribution is also available from the public page footer.
 

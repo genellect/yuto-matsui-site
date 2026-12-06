@@ -2175,14 +2175,6 @@
 
 .experienceHeading { text-align: right; }
 
-.experienceHeading p {
-  margin: 7px 0 0;
-  color: #71899a;
-  font-size: 0.58rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-}
-
 .experienceCard {
   position: relative;
   display: grid;
@@ -2235,7 +2227,6 @@
 }
 
 .experienceArea { min-width: 0; }
-.experienceTenure { min-width: max-content; text-align: right; }
 .experienceFocus {
   min-width: 0;
   padding: 16px 0 0;
@@ -2261,15 +2252,6 @@
   overflow-wrap: anywhere;
   color: #142b3c;
   font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
-}
-
-.experienceTenure strong {
-  display: block;
-  color: #365365;
-  font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.2;

@@ -18,10 +18,10 @@ export const metadata: Metadata = japaneseMetadata;
 // Same destinations and labels as the Desktop navigation.
 const mobileMenuLinks = [
   { label: pageCopy.navExpertise, href: "#expertise" },
-  { label: pageCopy.navStory, href: "#story" },
   { label: pageCopy.navProducts, href: "#products" },
-  { label: pageCopy.navCredentials, href: "#experience" },
+  { label: pageCopy.navWork, href: "#work" },
   { label: pageCopy.navMedia, href: "#media" },
+  { label: pageCopy.navStory, href: "#story" },
   { label: pageCopy.navOffHours, href: "#off-hours" },
   { label: pageCopy.navContact, href: "#contact-cta" }
 ] as const;
@@ -72,10 +72,10 @@ export default function FounderPage() {
         </div>
         <nav className={styles.navigation} aria-label={pageCopy.navigationLabel}>
           <a href="#expertise">{pageCopy.navExpertise}</a>
-          <a href="#story">{pageCopy.navStory}</a>
           <a href="#products">{pageCopy.navProducts}</a>
-          <a href="#experience">{pageCopy.navCredentials}</a>
+          <a href="#work">{pageCopy.navWork}</a>
           <a href="#media">{pageCopy.navMedia}</a>
+          <a href="#story">{pageCopy.navStory}</a>
           <a href="#off-hours">{pageCopy.navOffHours}</a>
           <a href="#contact-cta">{pageCopy.navContact}</a>
           <span className={styles.desktopLanguageSwitch} aria-label={pageCopy.languageLabel}>
@@ -157,59 +157,6 @@ export default function FounderPage() {
 
         <FounderFragments />
 
-        <section id="story" className={styles.story} aria-labelledby="story-title">
-          <div className={styles.storyShell}>
-            <aside className={styles.storyPortrait} data-reveal>
-              <div className={styles.storyPortraitFrame}>
-                <Image src="/images/founder-portfolio/yuto-matsui-front.webp" alt={pageCopy.storyPortraitFrame} fill sizes="(min-width: 901px) 38vw, 92vw" />
-                <div className={styles.storyPhotoGrid} aria-hidden="true" />
-              </div>
-              <div className={styles.storyPortraitCaption}>
-                <span>{pageCopy.storyPortraitCaption}</span>
-                <strong>{pageCopy.storyPortraitCaption2}</strong>
-              </div>
-            </aside>
-
-            <div className={styles.essay}>
-              <header id="message" className={styles.storyHeading} data-reveal>
-                <p className={styles.sectionKicker}>{pageCopy.statementKicker}</p>
-                <h2 id="story-title">{pageCopy.storyTitle}<span className={styles.mobileStoryBreak} aria-hidden="true"><br /></span>{pageCopy.storyTitle2}<br />{pageCopy.storyTitle3}</h2>
-              </header>
-
-              <section className={styles.essayChapter} aria-labelledby="chapter-origin" data-reveal>
-                <header><span>{pageCopy.originNumber}</span><h3 id="chapter-origin">{pageCopy.chapterOrigin}</h3></header>
-                <p>{pageCopy.originProgramming}</p>
-                <p>{pageCopy.originResearch}</p>
-                <p>{pageCopy.originAi}</p>
-              </section>
-
-              <EssayContinuation
-                className={styles.essayContinuation}
-                buttonClassName={styles.essayContinuationButton}
-                contentClassName={styles.essayContinuationContent}
-              >
-                <section className={styles.essayChapter} aria-labelledby="chapter-work">
-                  <header><span>{pageCopy.workNumber}</span><h3 id="chapter-work">{pageCopy.chapterWork}</h3></header>
-                  <p>{pageCopy.workTransition}</p>
-                  <p>{pageCopy.workResponsibility}</p>
-                </section>
-
-                <section className={styles.essayChapter} aria-labelledby="chapter-interface">
-                  <header><span>{pageCopy.interfaceNumber}</span><h3 id="chapter-interface">{pageCopy.chapterInterface}</h3></header>
-                  <p>{pageCopy.interfaceMission}</p>
-                </section>
-
-                <section className={`${styles.essayChapter} ${styles.essayClosing}`} aria-labelledby="chapter-future">
-                  <header><span>{pageCopy.futureNumber}</span><h3 id="chapter-future">{pageCopy.futureTitle}</h3></header>
-                  <p>{pageCopy.futureBarriers}</p>
-                  <p>{pageCopy.futureAmbition}</p>
-                  <p className={styles.closingInvitation}>{pageCopy.closingInvitation}</p>
-                </section>
-              </EssayContinuation>
-            </div>
-          </div>
-        </section>
-
         <section id="products" className={styles.products} aria-labelledby="products-title">
           <div className={styles.sectionShell}>
             <header className={styles.productsHeading} data-reveal>
@@ -219,13 +166,12 @@ export default function FounderPage() {
           </div>
         </section>
 
-        <section id="experience" className={styles.experience} aria-labelledby="experience-title">
+        <section id="work" className={styles.experience} aria-labelledby="work-title">
           <div className={styles.sectionShell}>
             <header className={styles.compactHeading} data-reveal>
               <p className={styles.sectionKicker}>{pageCopy.experienceKicker}</p>
               <div className={styles.experienceHeading}>
-                <h2 id="experience-title">{pageCopy.experienceTitle}</h2>
-                <p>{pageCopy.experienceHeading}</p>
+                <h2 id="work-title">{pageCopy.experienceTitle}</h2>
               </div>
             </header>
             <div className={styles.experienceGrid}>
@@ -240,10 +186,6 @@ export default function FounderPage() {
                       <div className={styles.experienceArea}>
                         <span className={styles.experienceLabel}>{pageCopy.areaLabel}</span>
                         <h3>{item.area}</h3>
-                      </div>
-                      <div className={styles.experienceTenure}>
-                        <span className={styles.experienceLabel}>{pageCopy.tenureLabel}</span>
-                        <strong>{item.years}</strong>
                       </div>
                     </div>
                     <div className={styles.experienceFocus} data-depth-layer="detail">
@@ -304,6 +246,59 @@ export default function FounderPage() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section id="story" className={styles.story} aria-labelledby="story-title">
+          <div className={styles.storyShell}>
+            <aside className={styles.storyPortrait} data-reveal>
+              <div className={styles.storyPortraitFrame}>
+                <Image src="/images/founder-portfolio/yuto-matsui-front.webp" alt={pageCopy.storyPortraitFrame} fill sizes="(min-width: 901px) 38vw, 92vw" />
+                <div className={styles.storyPhotoGrid} aria-hidden="true" />
+              </div>
+              <div className={styles.storyPortraitCaption}>
+                <span>{pageCopy.storyPortraitCaption}</span>
+                <strong>{pageCopy.storyPortraitCaption2}</strong>
+              </div>
+            </aside>
+
+            <div className={styles.essay}>
+              <header id="message" className={styles.storyHeading} data-reveal>
+                <p className={styles.sectionKicker}>{pageCopy.statementKicker}</p>
+                <h2 id="story-title">{pageCopy.storyTitle}<span className={styles.mobileStoryBreak} aria-hidden="true"><br /></span>{pageCopy.storyTitle2}<br />{pageCopy.storyTitle3}</h2>
+              </header>
+
+              <section className={styles.essayChapter} aria-labelledby="chapter-origin" data-reveal>
+                <header><span>{pageCopy.originNumber}</span><h3 id="chapter-origin">{pageCopy.chapterOrigin}</h3></header>
+                <p>{pageCopy.originProgramming}</p>
+                <p>{pageCopy.originResearch}</p>
+                <p>{pageCopy.originAi}</p>
+              </section>
+
+              <EssayContinuation
+                className={styles.essayContinuation}
+                buttonClassName={styles.essayContinuationButton}
+                contentClassName={styles.essayContinuationContent}
+              >
+                <section className={styles.essayChapter} aria-labelledby="chapter-work">
+                  <header><span>{pageCopy.workNumber}</span><h3 id="chapter-work">{pageCopy.chapterWork}</h3></header>
+                  <p>{pageCopy.workTransition}</p>
+                  <p>{pageCopy.workResponsibility}</p>
+                </section>
+
+                <section className={styles.essayChapter} aria-labelledby="chapter-interface">
+                  <header><span>{pageCopy.interfaceNumber}</span><h3 id="chapter-interface">{pageCopy.chapterInterface}</h3></header>
+                  <p>{pageCopy.interfaceMission}</p>
+                </section>
+
+                <section className={`${styles.essayChapter} ${styles.essayClosing}`} aria-labelledby="chapter-future">
+                  <header><span>{pageCopy.futureNumber}</span><h3 id="chapter-future">{pageCopy.futureTitle}</h3></header>
+                  <p>{pageCopy.futureBarriers}</p>
+                  <p>{pageCopy.futureAmbition}</p>
+                  <p className={styles.closingInvitation}>{pageCopy.closingInvitation}</p>
+                </section>
+              </EssayContinuation>
+            </div>
           </div>
         </section>
 
