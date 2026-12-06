@@ -2,6 +2,7 @@
 
 import { fragmentCopy, fragmentSpreads, fragmentPhotos, mobileFragmentRows } from "../content/ja";
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./founder.module.css";
 import { FragmentFilm, FragmentFilmAtmosphere } from "../shared/fragment-film/FragmentFilm";
@@ -119,7 +120,9 @@ export function FragmentMobileReel({ currentPhoto, rows = mobileFragmentRows, la
                     data-reel-slot={photo.key}
                     data-reel-role={photo.role}
                     data-tone={photo.tone}
-                    style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
+                    // Width is stated as height × ratio. Left to aspect-ratio inside the max-content rows,
+                    // iPhone Safari sized each photo group wider than its photos, leaving a blank at every loop seam.
+                    style={{ "--reel-ratio": photo.width / photo.height } as CSSProperties}
                   >
                     <picture className={styles.fragmentReelPicture}>
                       <source

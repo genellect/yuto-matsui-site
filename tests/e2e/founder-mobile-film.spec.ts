@@ -83,6 +83,31 @@ for (const route of ["/","/en/"]) {
   });
 }
 
+// The reel repeats one photo group twice and loops by one group width. Each photo states its width as
+// height × ratio, so a group is exactly its photos, gaps and end padding: no blank at the loop seam.
+// (Left to aspect-ratio inside max-content rows, iPhone Safari sized the groups wider than their photos.)
+for (const route of ["/","/en/"]) {
+  test(`Mobile Original reel groups end at their last photo ${route}`,async({page})=>{
+    for(const [width,height] of [[320,568],[390,844],[430,932],[700,900]]){
+      await page.setViewportSize({width,height});await page.goto(route);
+      const rows=await page.locator('#fragments [data-reel-row]').evaluateAll(tracks=>tracks.map(track=>{
+        const groups=[...track.children] as HTMLElement[];
+        return groups.map(group=>{
+          const style=getComputedStyle(group);const photos=[...group.children] as HTMLElement[];
+          const sum=photos.reduce((total,photo)=>total+photo.getBoundingClientRect().width,0)+parseFloat(style.columnGap)*(photos.length-1)+parseFloat(style.paddingRight);
+          const ratioError=Math.max(...photos.map(photo=>{const box=photo.getBoundingClientRect();return Math.abs(box.width-box.height*Number(getComputedStyle(photo).getPropertyValue('--reel-ratio')));}));
+          return {width:group.getBoundingClientRect().width,sum,ratioError,explicit:photos.every(photo=>photo.style.getPropertyValue('--reel-ratio')!=='')};
+        });
+      }));
+      for(const groups of rows){
+        expect(groups).toHaveLength(2);
+        for(const group of groups){expect(group.explicit).toBe(true);expect(Math.abs(group.width-group.sum)).toBeLessThan(1);expect(group.ratioError).toBeLessThan(1);}
+        expect(Math.abs(groups[0].width-groups[1].width)).toBeLessThan(0.5);
+      }
+    }
+  });
+}
+
 test.describe('iPhone-sized touch gestures',()=>{
   test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   test('horizontal drag keeps its position and vertical touch scroll remains native',async({page,context},info)=>{
