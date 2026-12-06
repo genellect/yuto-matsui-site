@@ -19,10 +19,14 @@ for(const language of ['ja','en'] as const) for(const mobile of [false,true]) {
   const footer=page.locator('footer');
   await expect(footer.getByRole('link',{name:'JP',exact:true})).toHaveAttribute('href','/');
   await expect(footer.getByRole('link',{name:'EN',exact:true})).toHaveAttribute('href','/en/');
+  // Every section the page lists has its own entry in the Desktop navigation and the mobile menu.
+  const fragmentsLink=()=>(mobile?page.locator(language==='ja'?'#japanese-mobile-menu':'body'):page.locator('header nav').first()).getByRole('link',{name:/^(?:\d+\s*)?Fragments$/}).filter({visible:true});
+  if(!mobile)await expect(fragmentsLink()).toHaveAttribute('href','#fragments');
   if(mobile){
    await page.evaluate(()=>scrollTo(0,0));
    const toggle=page.getByRole('button',{name:language==='ja'?'メニューを開く':'Open navigation',exact:true});
    await toggle.click();await expect(page.locator('button[aria-expanded="true"]')).toHaveCount(1);
+   await expect(fragmentsLink()).toHaveAttribute('href','#fragments');
    await page.keyboard.press('Escape');await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(toggle).toBeFocused();
   }
   expect(failed).toEqual([]);expect(compass).toEqual([]);expect(errors).toEqual([]);

@@ -103,6 +103,7 @@ for (const layout of layouts) {
       await expect(header.getByRole('link', { name: 'ポートフォリオ', exact: true })).toHaveCount(0);
       if (layout.name === 'Desktop') {
         await expect(header.getByRole('link', { name: 'Expertise' })).toHaveAttribute('href', '/#expertise');
+        await expect(header.getByRole('link', { name: 'Fragments' })).toHaveAttribute('href', '/#fragments');
         await expect(header.getByRole('link', { name: 'Off Hours' })).toHaveAttribute('href', '/#off-hours');
         await expect(header.getByRole('link', { name: 'EN', exact: true })).toHaveAttribute('href', '/en/');
         await expect(header.getByRole('link', { name: 'Contact' }).filter({ visible: true })).toHaveAttribute('aria-current', 'page');
@@ -112,6 +113,7 @@ for (const layout of layouts) {
         await header.getByRole('button', { name: 'メニューを開く', exact: true }).click();
         const menu = page.locator('#japanese-mobile-menu');
         await expect(menu.getByRole('link', { name: 'Expertise' })).toHaveAttribute('href', '/#expertise');
+        await expect(menu.getByRole('link', { name: 'Fragments' })).toHaveAttribute('href', '/#fragments');
         await expect(menu.getByRole('link', { name: 'Off Hours' })).toHaveAttribute('href', '/#off-hours');
         await expect(menu.getByRole('link', { name: 'Contact' })).toHaveAttribute('aria-current', 'page');
         await page.keyboard.press('Escape');
