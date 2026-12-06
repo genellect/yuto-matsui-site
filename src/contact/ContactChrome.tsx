@@ -32,6 +32,7 @@ function GitHubIcon() {
 // The top page's menu items, pointing back to the top page; Contact is the current page.
 const mobileMenuLinks = [
   { label: pageCopy.navExpertise, href: "/#expertise" },
+  { label: pageCopy.navFragments, href: "/#fragments" },
   { label: pageCopy.navProducts, href: "/#products" },
   { label: pageCopy.navWork, href: "/#work" },
   { label: pageCopy.navMedia, href: "/#media" },
@@ -55,6 +56,7 @@ export function ContactHeader() {
         </div>
         <nav className={founder.navigation} aria-label={pageCopy.navigationLabel}>
           <a href="/#expertise">{pageCopy.navExpertise}</a>
+          <a href="/#fragments">{pageCopy.navFragments}</a>
           <a href="/#products">{pageCopy.navProducts}</a>
           <a href="/#work">{pageCopy.navWork}</a>
           <a href="/#media">{pageCopy.navMedia}</a>

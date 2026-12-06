@@ -1354,7 +1354,9 @@
   .fragmentReelPhoto {
     position: relative;
     flex: none;
-    height: clamp(190px, 28vw, 248px);
+    --reel-photo-height: clamp(190px, 28vw, 248px);
+    width: calc(var(--reel-photo-height) * var(--reel-ratio));
+    height: var(--reel-photo-height);
     margin: 0;
     overflow: hidden;
     background: #e9eff1;
@@ -1388,7 +1390,7 @@
   }
 
   .fragmentReelTrack[data-reel-row="2"] .fragmentReelPhoto {
-    height: clamp(164px, 25vw, 220px);
+    --reel-photo-height: clamp(164px, 25vw, 220px);
   }
 
   .fragmentReelPicture,
@@ -1507,11 +1509,11 @@
   }
 
   .fragmentReelPhoto {
-    height: clamp(176px, 48vw, 216px);
+    --reel-photo-height: clamp(176px, 48vw, 216px);
   }
 
   .fragmentReelTrack[data-reel-row="2"] .fragmentReelPhoto {
-    height: clamp(150px, 41vw, 188px);
+    --reel-photo-height: clamp(150px, 41vw, 188px);
   }
 
   .fragmentSignalField {

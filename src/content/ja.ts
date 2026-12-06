@@ -487,6 +487,7 @@ export const pageCopy = {
   "wordmarkRole": "Researcher & Engineer",
   "navigationLabel": "Portfolio navigation",
   "navExpertise": "Expertise",
+  "navFragments": "Fragments",
   "navStory": "Story",
   "navProducts": "Products",
   "navWork": "Work",
