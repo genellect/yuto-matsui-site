@@ -1320,10 +1320,6 @@
     align-items: stretch;
   }
 
-  .fragmentReelTrack {
-    will-change: transform;
-  }
-
   .fragmentReelGroup {
     flex: none;
     gap: 10px;
