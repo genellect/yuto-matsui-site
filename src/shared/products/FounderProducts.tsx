@@ -27,11 +27,16 @@ const TROPHY_STOPS = {
   gold: ["#f6e3ae", "#dcb767", "#a97c2f"],
   silver: ["#f7f8fb", "#c4cad5", "#848c9b"]
 } as const;
+// JP cards are white: the same metals, deep enough to keep 3:1 against white.
+const PAPER_TROPHY_STOPS = {
+  gold: ["#b08a3a", "#a77b22", "#8f6714"],
+  silver: ["#7a818d", "#6b7280", "#5c6370"]
+} as const;
 
 // A small metal trophy: the cup and base take the tier's sheen; the handles are a hairline of the same metal.
-function Trophy({ tier }: { tier: "gold" | "silver" }) {
+function Trophy({ tier, paper = false }: { tier: "gold" | "silver"; paper?: boolean }) {
   const id = useId();
-  const [light, mid, deep] = TROPHY_STOPS[tier];
+  const [light, mid, deep] = (paper ? PAPER_TROPHY_STOPS : TROPHY_STOPS)[tier];
   return (
     <svg className={styles.trophy} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <defs>
@@ -90,7 +95,7 @@ export function FounderProducts({ products, language = "ja" }: { products: reado
                 {product.recognition && product.recognition.length > 0 && (
                   <ul className={styles.recognition} aria-label={english ? `${product.label} recognition` : `${product.label}の実績`}>
                     {product.recognition.map(item => (
-                      <li key={item.event} data-honor={item.honor}>{item.honor && <Trophy tier={item.honor} />}<span>{item.event}</span>{item.result && <strong className={item.honor ? styles.honor : undefined} data-tier={item.honor}>{item.result}</strong>}</li>
+                      <li key={item.event} data-honor={item.honor}>{item.honor && <Trophy tier={item.honor} paper={!english} />}<span>{item.event}</span>{item.result && <strong className={item.honor ? styles.honor : undefined} data-tier={item.honor}>{item.result}</strong>}</li>
                     ))}
                   </ul>
                 )}
@@ -103,6 +108,11 @@ export function FounderProducts({ products, language = "ja" }: { products: reado
                   </a>
                 )}
                 </div>
+                {!english && product.key === "interactive" && (
+                  <button className={styles.cornerMotion} type="button" aria-pressed={paused} aria-label={paused ? jaControls.resumeProducts : jaControls.pauseProducts} onClick={() => setPaused(!paused)}>
+                    <span aria-hidden="true">{paused ? jaControls.productPlaySymbol : jaControls.productPauseSymbol}</span>
+                  </button>
+                )}
               </div>
               {secondary.length > 0 && <nav className={styles.secondary} aria-label={english ? `${product.label} links` : `${product.label}へのリンク`}>
                 {secondary.map((link) => {
@@ -114,9 +124,9 @@ export function FounderProducts({ products, language = "ja" }: { products: reado
           );
         })}
       </div>
-      <button className={styles.motion} type="button" aria-pressed={paused} aria-label={english ? (paused ? enControls.resumeProducts : enControls.pauseProducts) : (paused ? jaControls.resumeProducts : jaControls.pauseProducts)} onClick={() => setPaused(!paused)}>
+      {english && <button className={styles.motion} type="button" aria-pressed={paused} aria-label={english ? (paused ? enControls.resumeProducts : enControls.pauseProducts) : (paused ? jaControls.resumeProducts : jaControls.pauseProducts)} onClick={() => setPaused(!paused)}>
         <span aria-hidden="true">{paused ? jaControls.productPlaySymbol : jaControls.productPauseSymbol}</span>{english ? (paused ? enControls.productPlay : enControls.productPause) : (paused ? jaControls.productPlay : jaControls.productPause)}
-      </button>
+      </button>}
     </div>
   );
 }
