@@ -21,7 +21,7 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 - 書体：Inter と日本語のsystem font（Desktop、901px以上では Noto Sans JP を優先）。
 - focus：`outline: 3px solid #316fd7; outline-offset: 4px`。
 - セクション順：Hero → Expertise → FRAGMENTS → Products → Work → Credentials → Media → Story（essay） → Off hours → Contact CTA。Storyは長文なので後半に置く。Workは分野とFocusだけを示し、経験年数は載せない。（オーナーの指示、2026-12-06）
-- 小さな文字の強さ：Productsの受賞歴はPC 16px（540px以下は幅に合わせて13〜14px）、WorkのFocusは1rem（3列が狭い641〜899pxは0.82rem）にし、どちらも和文の字間を詰める（`palt`）。Workの「AREA」「FOCUS」は0.64rem・`#56707f`（白に対して5.2:1）。色と太さは変えない。（オーナーの指示、2026-12-07）
+- 小さな文字の組み：Productsの受賞歴とWorkのFocusは、大きさ・色・太さを変えずに和文の字間を詰める（`palt`）。Workの「AREA」「FOCUS」は色を `#56707f`（白に対して5.2:1）にし、大きさは変えない。（オーナーの指示、2026-12-07）
 - Products（プロダクト紹介）：カードは白基調（白地、Workカードと同じ縁の線と影、文字は `--ink`）。画像は元の色のまま。1001px以上では、cytellectを主役として1段目の全幅に横向きで置き（文字の列を左にして受賞歴を読み始めの位置に置き、画像は元の2:1で右）、Topos・COMPASS Interactive・COMPASSを2段目に3列で並べる。2段目の3つは画像を2:1にして縦幅を縮める。カードの見た目・文字の大きさ・余白は従来のまま変えない。1000px以下は従来どおり1列。Toposには実績の行（チームとProject Managerの役割表記、DevFestの出展）を載せない。JPのProductsの一時停止は、Interactiveの画像の右下の隅に文字なしのアイコンとして置く（押せる範囲44px、ENはカードの下のボタンのまま）。セクションの地はCredentialsと同じ淡い地にし、カードの縁は画像の上にも通す。リンクの行は全幅で「GitHub → 矢印」の順。（オーナーの指示、2026-12-06）
 - Media（掲載）：第三者の記事を、1件を1段にした記事として示す。主役は写真ではなく記事で、写真の横に媒体名・日付・見出しを見出しの大きさで置く。置くのは写真、媒体名、日付、見出しだけで、説明文は書かない。写真は幅をそろえ、切り抜かず元の縦横比のまま見せる。写真の板・影・遠近はExpertiseと同じ（`DepthCard depth="expertise"`）。分野色は媒体名と段を締める線の2か所だけ。線は写真の下端にそろえ、矢印はその線の右端に置く。pointerを置いたときの反応は矢印だけで、見出しに下線は出さない。900px以下は横に並べる幅がないので、写真の下に文字を置く。撮影者の表記は写真の右下に置く。
 

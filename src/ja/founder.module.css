@@ -2243,7 +2243,7 @@
   display: block;
   margin-bottom: 3px;
   color: #56707f;
-  font-size: 0.64rem;
+  font-size: 0.52rem;
   font-weight: 780;
   letter-spacing: 0.11em;
   line-height: 1.2;
@@ -2264,7 +2264,7 @@
 
 .experienceFocus p {
   color: #142b3c;
-  font-size: 1rem;
+  font-size: 0.82rem;
   font-feature-settings: "palt" 1;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -2272,8 +2272,6 @@
 }
 
 .experienceFocus p span { display: block; }
-/* Three narrow columns (641–899px) keep the earlier size; the lines already wrap there. */
-@media (min-width: 641px) and (max-width: 899px) { .experienceFocus p { font-size: 0.82rem; } }
 
 /* Media: third-party coverage, one article per row. The article is the subject: its photo stands
    on the left and the outlet, date and headline are set beside it at headline size, so each row

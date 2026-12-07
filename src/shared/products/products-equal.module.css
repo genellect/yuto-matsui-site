@@ -148,8 +148,5 @@
 @media (min-width: 541px) and (max-width: 1000px) { .cornerMotion { --media-h: 56.25cqw; } }
 @media (min-width: 1001px) { .cornerMotion { --media-h: 50cqw; } }
 @media (prefers-reduced-motion: reduce) { .cornerMotion { display: none; } }
-/* JP awards read a step larger than the card's small print, with Japanese proportional spacing so the
-   kana sit close. Colour and weight stay as they are; all three lines keep the same treatment. */
-.world[data-language="ja"] .recognition { font-size: 16px; font-feature-settings: "palt" 1; }
-/* On phones the size follows the width (14px at 390), so each award stays on one line down to 360px. */
-@media (max-width: 540px) { .world[data-language="ja"] .recognition { font-size: clamp(13px, 3.59vw, 14px); } }
+/* JP awards keep their size, colour and weight; Japanese proportional spacing sets the kana close. */
+.world[data-language="ja"] .recognition { font-feature-settings: "palt" 1; }
