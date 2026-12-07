@@ -148,5 +148,7 @@
 @media (min-width: 541px) and (max-width: 1000px) { .cornerMotion { --media-h: 56.25cqw; } }
 @media (min-width: 1001px) { .cornerMotion { --media-h: 50cqw; } }
 @media (prefers-reduced-motion: reduce) { .cornerMotion { display: none; } }
-/* JP awards keep their size, colour and weight; Japanese proportional spacing sets the kana close. */
+/* JP awards keep their size and colour; Japanese proportional spacing sets the kana close. The event is
+   set at 600, which iPhone's Hiragino draws in W6 (500 fell to the thin W3), so it reads as firmly as its result. */
 .world[data-language="ja"] .recognition { font-feature-settings: "palt" 1; }
+.world[data-language="ja"] .recognition span { font-weight: 600; }
