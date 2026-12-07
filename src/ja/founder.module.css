@@ -2242,7 +2242,7 @@
 .experienceLabel {
   display: block;
   margin-bottom: 3px;
-  color: #71899a;
+  color: #56707f;
   font-size: 0.52rem;
   font-weight: 780;
   letter-spacing: 0.11em;
@@ -2265,6 +2265,7 @@
 .experienceFocus p {
   color: #142b3c;
   font-size: 0.82rem;
+  font-feature-settings: "palt" 1;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.55;
