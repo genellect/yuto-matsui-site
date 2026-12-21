@@ -38,4 +38,7 @@ console.log(`Verified two portfolio routes, the Contact route, ${references} lit
 
 const deliveryHeaders=await readFile('out/_headers','utf8');
 assert(/X-Portfolio-Commit: [a-f0-9]{40}/.test(deliveryHeaders),'deployment identity header');
+// Every route keeps HTTPS-only (HSTS) and refuses to be framed by other sites.
+const globalHeaders=deliveryHeaders.split(/\n\s*\n/).find(block=>block.split('\n')[0]==='/*')??'';
+for(const header of ['Strict-Transport-Security: max-age=31536000','X-Frame-Options: DENY'])assert(globalHeaders.includes('  '+header+'\n'),'security header: '+header);
 for(const [source,target]of [['index.html','founder/index.html'],['robots.txt','founder-robots.txt'],['sitemap.xml','founder-sitemap.xml']])assert((await readFile('out/'+source)).equals(await readFile('out/'+target)),'cutover compatibility: '+target);
