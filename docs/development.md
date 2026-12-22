@@ -90,8 +90,9 @@ Contactの作業をcloudのセッションで完結させるための設定。to
 
 ## セキュリティの設定
 
-- `public/_headers`：全routeに `Strict-Transport-Security: max-age=31536000` と `X-Frame-Options: DENY` を付ける。`npm run verify` が両方の存在を確かめる。HSTSには `includeSubDomains` と `preload` を付けない（後から外しにくいため）。
-- `.claude/settings.json`：Claude Codeに、mainへの `git push` と、`.env`・`.env.*`・`.dev.vars`・`.dev.vars.*` の読み取りを禁止する。agentの事故を防ぐための補助で、GitHub側の保護の代わりにはならない。
+- `public/_headers`：静的配信のすべてのpath（ページ・画像・404・転送）に `Strict-Transport-Security: max-age=31536000` と `X-Frame-Options: DENY` を付ける。Pages Functionの `/api/contact` には `_headers` が効かないので付かない（JSONだけを返す）。`npm run verify` が両方の存在を確かめる。
+- HSTSには `includeSubDomains` と `preload` を付けない（後から外しにくいため）。取り消すときは、行を消す前に `max-age=0` を配信する。`verify` は値を固定していないので、`max-age=0` でもbuildは通る。
+- `.claude/settings.json`：Claude Codeに、mainへの `git push` と、`.env`・`.env.*`・`.dev.vars`・`.dev.vars.*` の読み取りを禁止する。agentの事故を防ぐための補助で、GitHub側の保護の代わりにはならない。mainにいるときの引数なしの `git push` のように、branch名が書かれないcommandは止められない。
 - `.gitignore`：`.env*` と `.dev.vars*`（Cloudflareのローカル用secret）をcommitしない。
 
 ## CI・本番
@@ -108,7 +109,7 @@ mainは自動build・公開され、`Production verification` が本番ドメイ
 
 Contact（`src/contact/`、`src/app/(contact)/`、`functions/`、`docs/contact/`）に関わる作業や不具合調査では、コードを読む前に本番の状態をCloudflare APIで確かめる。tokenには Pages: Edit と D1: Edit が付いていて書き込みもできるが、ここでは読み取りにだけ使う。値はrepo・文書・PR・logに書かない。
 
-1. account IDは [本番切替の記録](deployments/2026-11-15-cutover.md) にある。今のtokenでは `GET /accounts` と `GET /zones` が空を返すので、そこから取らない。
+1. account IDは [本番切替の記録](deployments/2026-11-15-cutover.md) にある。`GET /accounts` と `GET /zones` も、対象のaccountとzoneを1件ずつ返す（2026-12-22に確認）。
 2. `GET /accounts/{id}/pages/projects/yuto-matsui-site` で、Productionの環境変数の**名前**と、`CONTACT_MODE` が `send` であることを確かめる。値（特に `CONTACT_TO`）は報告に書かない。
 3. Email Routingの確認済み受信先（`GET /accounts/{id}/email/routing/addresses`）に、`CONTACT_TO` の受信先が `verified` で含まれていることを確かめる。
 4. 直近の本番deploymentが最新のmainであることを確かめる。

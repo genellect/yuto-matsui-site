@@ -3,10 +3,10 @@
     "deny": [
       "Bash(git push * main)",
       "Bash(git push * main *)",
-      "Bash(git push * HEAD:main)",
-      "Bash(git push * HEAD:main *)",
       "Bash(git push *:main)",
       "Bash(git push *:main *)",
+      "Bash(git push *refs/heads/main)",
+      "Bash(git push *refs/heads/main *)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./.dev.vars)",
