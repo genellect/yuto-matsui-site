@@ -82,9 +82,18 @@ Contactの作業をcloudのセッションで完結させるための設定。to
 | Zone | Zone: Read、Analytics: Read、Email Routing Rules: Read、DNS: Read、Zone WAF: Read、Single Redirect: Read | zoneの設定と記録の確認 |
 
 - **D1: Edit について**：この権限で、セッションは履歴の本文と返信先を読める。報告には件数と状態だけを書く。
+- **書き込みができる**：Pages: Edit と D1: Edit は、環境変数・binding・deploymentとDBを変更できる権限。読み取り専用ではない。変更はT3として、オーナーの指示の範囲だけで行う。
+- **読めない設定**：zoneの設定（最低TLS version、HSTSなど）は Zone Settings: Read がないと読めない。今のtokenには付いていない。
 - **通信先**：環境の許可リストに、次の3つを入れる。
   - `*.yuto-matsui-site.pages.dev`：branchのPreviewを確かめるため
   - `cdn.playwright.dev`、`playwright.download.prss.microsoft.com`：E2E用のブラウザーを入れるため
+
+## セキュリティの設定
+
+- `public/_headers`：静的配信のすべてのpath（ページ・画像・404・転送）に `Strict-Transport-Security: max-age=31536000` と `X-Frame-Options: DENY` を付ける。Pages Functionの `/api/contact` には `_headers` が効かないので付かない（JSONだけを返す）。`npm run verify` が両方の存在を確かめる。
+- HSTSには `includeSubDomains` と `preload` を付けない（後から外しにくいため）。取り消すときは、行を消す前に `max-age=0` を配信する。`verify` は値を固定していないので、`max-age=0` でもbuildは通る。
+- `.claude/settings.json`：Claude Codeに、mainへの `git push` と、`.env`・`.env.*`・`.dev.vars`・`.dev.vars.*` の読み取りを禁止する。agentの事故を防ぐための補助で、GitHub側の保護の代わりにはならない。mainにいるときの引数なしの `git push` のように、branch名が書かれないcommandは止められない。
+- `.gitignore`：`.env*` と `.dev.vars*`（Cloudflareのローカル用secret）をcommitしない。
 
 ## CI・本番
 
@@ -98,9 +107,9 @@ mainは自動build・公開され、`Production verification` が本番ドメイ
 
 ### Contactの本番確認（Cloudflare、読み取りのみ）
 
-Contact（`src/contact/`、`src/app/(contact)/`、`functions/`、`docs/contact/`）に関わる作業や不具合調査では、コードを読む前に本番の状態をCloudflare APIで確かめる。tokenは読み取り専用で、repo・文書・PR・logには値を書かない。
+Contact（`src/contact/`、`src/app/(contact)/`、`functions/`、`docs/contact/`）に関わる作業や不具合調査では、コードを読む前に本番の状態をCloudflare APIで確かめる。tokenには Pages: Edit と D1: Edit が付いていて書き込みもできるが、ここでは読み取りにだけ使う。値はrepo・文書・PR・logに書かない。
 
-1. account IDは [本番切替の記録](deployments/2026-11-15-cutover.md) にある。今のtokenでは `GET /accounts` と `GET /zones` が空を返すので、そこから取らない。
+1. account IDは [本番切替の記録](deployments/2026-11-15-cutover.md) にある。`GET /accounts` と `GET /zones` も、対象のaccountとzoneを1件ずつ返す（2026-12-22に確認）。
 2. `GET /accounts/{id}/pages/projects/yuto-matsui-site` で、Productionの環境変数の**名前**と、`CONTACT_MODE` が `send` であることを確かめる。値（特に `CONTACT_TO`）は報告に書かない。
 3. Email Routingの確認済み受信先（`GET /accounts/{id}/email/routing/addresses`）に、`CONTACT_TO` の受信先が `verified` で含まれていることを確かめる。
 4. 直近の本番deploymentが最新のmainであることを確かめる。

@@ -38,4 +38,8 @@ console.log(`Verified two portfolio routes, the Contact route, ${references} lit
 
 const deliveryHeaders=await readFile('out/_headers','utf8');
 assert(/X-Portfolio-Commit: [a-f0-9]{40}/.test(deliveryHeaders),'deployment identity header');
+// Static routes keep HSTS and refuse to be framed by other sites. The max-age value is not fixed
+// here, so that HSTS can be withdrawn by publishing max-age=0 without this check stopping the build.
+const globalHeaders=deliveryHeaders.split(/\n\s*\n/).find(block=>block.split('\n')[0]==='/*')??'';
+for(const [name,pattern]of [['Strict-Transport-Security',/^  Strict-Transport-Security: max-age=\d+$/m],['X-Frame-Options',/^  X-Frame-Options: DENY$/m]])assert(pattern.test(globalHeaders),'security header: '+name);
 for(const [source,target]of [['index.html','founder/index.html'],['robots.txt','founder-robots.txt'],['sitemap.xml','founder-sitemap.xml']])assert((await readFile('out/'+source)).equals(await readFile('out/'+target)),'cutover compatibility: '+target);
