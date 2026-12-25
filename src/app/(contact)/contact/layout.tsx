@@ -1,8 +1,8 @@
-import { LinkerUrlCleanup, linkerReadyAfterAnalytics } from "../../../shared/analytics/LinkerUrlCleanup";
+import { LinkerUrlCleanup } from "../../../shared/analytics/LinkerUrlCleanup";
+import { PortfolioAnalytics } from "../../../shared/analytics/PortfolioAnalytics";
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import type { ReactNode } from "react";
-import { COMPASS_PARENT_GA_MEASUREMENT_ID, site } from "../../../site";
+import { site } from "../../../site";
 import { contactMetadataCopy } from "../../../contact/copy";
 
 const canonical = `${site.origin}/contact/`;
@@ -44,17 +44,7 @@ export default function ContactLayout({ children }: Readonly<{ children: ReactNo
       </head>
       <body style={{ margin: 0 }}>
         {children}
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${COMPASS_PARENT_GA_MEASUREMENT_ID}`}
-          strategy="afterInteractive"
-        />
-        <Script id="portfolio-contact-analytics" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${COMPASS_PARENT_GA_MEASUREMENT_ID}');
-${linkerReadyAfterAnalytics(COMPASS_PARENT_GA_MEASUREMENT_ID)}`}
-        </Script>
+        <PortfolioAnalytics id="portfolio-contact-analytics" />
       </body>
     </html>
   );

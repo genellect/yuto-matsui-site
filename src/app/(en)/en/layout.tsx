@@ -1,9 +1,9 @@
-import { LinkerUrlCleanup, linkerReadyAfterAnalytics } from "../../../shared/analytics/LinkerUrlCleanup";
+import { LinkerUrlCleanup } from "../../../shared/analytics/LinkerUrlCleanup";
+import { PortfolioAnalytics } from "../../../shared/analytics/PortfolioAnalytics";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Script from "next/script";
 import type { ReactNode } from "react";
-import { COMPASS_PARENT_GA_MEASUREMENT_ID, site } from "../../../site";
+import { site } from "../../../site";
 import "../../../inherited/styles/experience.css";
 import "../../../en/english-founder-global.css";
 
@@ -39,17 +39,7 @@ export default function EnglishFounderLayout({ children }: Readonly<{ children: 
       <head><LinkerUrlCleanup /></head>
       <body>
         {children}
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${COMPASS_PARENT_GA_MEASUREMENT_ID}`}
-          strategy="afterInteractive"
-        />
-        <Script id="yuto-english-portfolio-analytics" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${COMPASS_PARENT_GA_MEASUREMENT_ID}');
-${linkerReadyAfterAnalytics(COMPASS_PARENT_GA_MEASUREMENT_ID)}`}
-        </Script>
+        <PortfolioAnalytics id="yuto-english-portfolio-analytics" />
       </body>
     </html>
   );
