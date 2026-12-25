@@ -15,6 +15,8 @@ const hits=[],arrivals=[],blocked=[],scriptLoads=[];
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'};
 try {
  const context=await browser.newContext({locale:'ja-JP',timezoneId:'Asia/Tokyo',viewport:{width:1280,height:800},serviceWorkers:'block'});
+ // The site skips GA4 for automated browsers; this check acts as a visitor.
+ await context.addInitScript(()=>Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false,configurable:true}));
  await context.route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url());
   if(url.hostname==='www.googletagmanager.com'&&request.resourceType()==='script'&&request.method()==='GET'){

@@ -1,8 +1,8 @@
-import { LinkerUrlCleanup, linkerReadyAfterAnalytics } from "../../shared/analytics/LinkerUrlCleanup";
+import { LinkerUrlCleanup } from "../../shared/analytics/LinkerUrlCleanup";
+import { PortfolioAnalytics } from "../../shared/analytics/PortfolioAnalytics";
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import type { ReactNode } from "react";
-import { COMPASS_PARENT_GA_MEASUREMENT_ID, site } from "../../site";
+import { site } from "../../site";
 import "../../inherited/styles/legacy.css";
 import "../../inherited/styles/hero.css";
 import "../../inherited/styles/desktop-system.css";
@@ -68,17 +68,7 @@ export default function OfficialLayout({ children }: Readonly<{ children: ReactN
       </head>
       <body>
         {children}
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${COMPASS_PARENT_GA_MEASUREMENT_ID}`}
-          strategy="afterInteractive"
-        />
-        <Script id="compass-official-analytics" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${COMPASS_PARENT_GA_MEASUREMENT_ID}');
-${linkerReadyAfterAnalytics(COMPASS_PARENT_GA_MEASUREMENT_ID)}`}
-        </Script>
+        <PortfolioAnalytics id="compass-official-analytics" />
       </body>
     </html>
   );
