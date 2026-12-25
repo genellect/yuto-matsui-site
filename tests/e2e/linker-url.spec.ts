@@ -1,5 +1,5 @@
-import { test, expect } from '../support/responsive-fixture';
-import { productionOrigin, visitProductionAsPerson } from '../support/production-visitor';
+import { expect } from '../support/responsive-fixture';
+import { productionOrigin, test, visitProductionAsPerson } from '../support/production-visitor';
 
 // GA4 runs only for people on the production host, so these tests open the
 // build under that origin. The tag itself stays stubbed; nothing is sent.

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../support/responsive-fixture';
-import { actAsPerson, productionOrigin, serveAsProduction, visitProductionAsPerson } from '../support/production-visitor';
+import { expect } from '../support/responsive-fixture';
+import { actAsPerson, productionOrigin, serveAsProduction, test, visitProductionAsPerson } from '../support/production-visitor';
 
 // The shared fixture answers Google's hosts with stubs; nothing is sent.
 // `_headers` still preloads the tag file on every host. A preload never runs
