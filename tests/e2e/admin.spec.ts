@@ -172,6 +172,42 @@ test('an account without access to the property keeps no numbers; signing out re
   expect(await page.evaluate(() => [(window as any).__revoked, sessionStorage.length])).toEqual(['test-token', 0]);
 });
 
+test('refusing the permission at sign-in removes the numbers kept from before', async ({ page }) => {
+  await openSignedIn(page);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.unroute('https://accounts.google.com/gsi/client');
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: signInScript("options.callback({ access_token: 'test-token', expires_in: 3599, scope: '' })") }));
+  await page.reload();
+  await main(page).getByRole('button', { name: '更新' }).click();
+  await expect(main(page).getByRole('alert')).toContainText('GA4の閲覧権限なし');
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
+  expect(await savedKeys(page)).toBe(0);
+});
+
+test('numbers that arrive after signing out are dropped', async ({ page }) => {
+  await openSignedIn(page);
+  // The reload refreshes by itself; its answers are held until after the sign-out.
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let answered = 0;
+  await page.unroute(reportsUrl);
+  await page.route(reportsUrl, async route => {
+    await held;
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(from(visits)(route.request().postDataJSON().requests).body) });
+    answered += 1;
+  });
+  await page.reload();
+  await expect(main(page).getByText('更新中')).toBeVisible();
+  await main(page).getByRole('button', { name: 'ログアウト' }).click();
+  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  release();
+  await expect.poll(() => answered).toBeGreaterThanOrEqual(8);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
+  expect(await savedKeys(page)).toBe(0);
+});
+
 for (const [name, popup, text] of [
   ['closed', "options.error_callback({ type: 'popup_closed' })", 'ログインの中止'],
   ['blocked', "options.error_callback({ type: 'popup_failed_to_open' })", 'ポップアップのブロック'],

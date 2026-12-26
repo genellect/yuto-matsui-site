@@ -294,13 +294,25 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
   // False until the browser's own storage has been read, so that nothing flashes.
   const [ready, setReady] = useState(Boolean(sample));
   const started = useRef(false);
+  /** Counts loads and sign-outs, so that answers to an earlier one are dropped. */
+  const turn = useRef(0);
 
   const forget = useCallback(() => {
     saved.clear();
     setLoaded({});
   }, []);
 
+  /** Shows what went wrong while signing in or loading, and drops what the account may no longer have. */
+  const stopWith = useCallback((problem: unknown) => {
+    const code = problem instanceof GoogleError ? problem.code : "ga4";
+    if (code === "signed_out" || code === "ga4_permission") { forgetToken(); setSignedIn(false); }
+    // An account that may not read GA4 must not keep its numbers either.
+    if (code === "ga4_permission") forget();
+    setError(code);
+  }, [forget]);
+
   const load = useCallback(async (token: string) => {
+    const mine = ++turn.current;
     setSignedIn(true);
     setLoading(true);
     setError(null);
@@ -308,25 +320,24 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
       // Japan first: it is what the page opens with. The rest follows without being asked for.
       for (const scope of ["jp", "all"] as const) {
         const answer = { metrics: await collect((requests) => runReports(token, requests), new Date(), scope), at: Date.now() };
+        if (turn.current !== mine) return;
         saved.write(scope, answer);
         setLoaded((current) => ({ ...current, [scope]: answer }));
       }
     } catch (problem) {
-      const code = problem instanceof GoogleError ? problem.code : "ga4";
-      if (code === "signed_out") { forgetToken(); setSignedIn(false); }
-      // An account that may not read GA4 must not keep its numbers either.
-      if (code === "ga4_permission") { forgetToken(); setSignedIn(false); forget(); }
-      setError(code);
+      if (turn.current === mine) stopWith(problem);
     } finally {
-      setLoading(false);
+      if (turn.current === mine) setLoading(false);
     }
-  }, [forget]);
+  }, [stopWith]);
 
   const enter = () => {
     setError(null);
-    signIn(clientId).then(load, (problem: unknown) => setError(problem instanceof GoogleError ? problem.code : "offline"));
+    signIn(clientId).then(load, stopWith);
   };
   const leave = () => {
+    turn.current += 1;
+    setLoading(false);
     signOut();
     setSignedIn(false);
     setError(null);
