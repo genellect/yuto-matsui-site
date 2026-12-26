@@ -1,0 +1,673 @@
+# アクセス計測と管理画面 詳細設計
+
+2026-12-26作成。要件は、オーナーの「アクセス計測と管理画面の要件定義書」（2026-12-26）と、同日のchatでの決定による。この文書は実装前の設計で、サイト・Cloudflare・GA4の設定はまだ変更していない。
+
+このrepositoryは公開なので、実際のアクセス数、問い合わせの内容、受信先、制限の閾値はここに書かない。
+
+## 1. 決まっていること
+
+| # | 決定 | 出典 |
+|---|---|---|
+| D1 | 自前の記録と、GA4のBigQueryへの書き出しを、両方入れる | オーナー |
+| D2 | COMPASSの問い合わせは、管理画面で本文を扱わない。保存処理も足さない | オーナー |
+| D3 | Microsoft Storeの数字は保留。この設計には表も画面も作らない | オーナー |
+| D4 | GA4のタグ（`G-EHKJ8B8N0Y`）は3サイトで動かし続ける | 要件 |
+
+まだ決まっていない点は、推奨案で書いたうえで[§15](#15-オーナーに決めていただくこと)に集めた。
+
+## 2. 2つの記録の役割
+
+同じ数字を2か所で作ると、どちらが正しいか分からなくなる。役割を次のように分ける。
+
+| | 自前の記録（D1） | GA4 → BigQuery |
+|---|---|---|
+| 役割 | **管理画面の正式な数字** | 照合、GA4だけが持つ情報、あとからの自由な分析 |
+| 得意なこと | 訪問の順路、サイト間の流れ、いまの訪問、自分の除外 | Googleの流入元の判定、広告やSNSの分類、SQLでの深掘り |
+| 反映 | 数秒 | 翌日。日次の書き出しは午後が多く、遅れると翌日になる |
+| 過去 | 導入後だけ | 連携後だけ。[過去分は書き出されない](https://support.google.com/analytics/answer/9358801) |
+| 画面での位置 | 全画面 | 「照合」画面と、推移グラフの導入前の参考線 |
+
+2つをつなぐ鍵として、自前の訪問ID（`sid`）をGA4にも `ym_sid` という名前で送る。乱数なので個人は特定できない。これで次の2つができる。
+
+- 「自前にはあるがGA4にない訪問」を1件ずつ突き合わせる。
+- GA4のデータでも、3サイトを同じ訪問としてつなぐ。Cytellectは、GA4標準のサイト間の引き継ぎ（`_gl`）を受け取らない作りのため、これが代わりになる。
+
+2つの数字は一致しない。広告ブロッカーはGA4を止めることが多く、人数の数え方も違う。照合では一致ではなく、**比率が急に変わらないこと**を見る。
+
+## 3. 現状と、設計に効く制約
+
+| 確認したこと | 影響 | 出典 |
+|---|---|---|
+| Cytellectは、URLのqueryを捨てた固定のURLをGA4に送る | `utm_` 付きのリンクの効果が残らない | cytellect `apps/web/public/lp-metrics.js` |
+| Cytellectは全ページで `Referrer-Policy: no-referrer` | 問い合わせ側では、Cytellectから来たと分からない。リンクに印が要る | cytellect `apps/web/next.config.ts` |
+| Cytellectの計測は、GoogleのタグをiframeのCSPに閉じ込めている | 自前の記録も同じiframeに置けば、本体のCSPを変えずに済む | 同上 |
+| CytellectのLPの3つのデモボタンが、デモ内の操作と同じ名前を使う | 名前を分ける。過去分はページ（`/` と `/demo`）で分けられる | cytellect `LandingExperience.tsx` |
+| JP・ENからCytellectへのリンクが旧URL（`cytellect.vercel.app`）を指す | 308転送で届くが、直接 `cytellect.app` を指すように直す | `src/content/ja.ts`、`src/content/en.ts` |
+| 未来戦略ライブラリの登録ボタンは `dataLayer.push({event})` で送る | GTM用の書き方。サイトにGTMはなく、GA4に届かない原因とみられる | compass `RegistrationCTA.client.tsx`、`SiteHeader.tsx` |
+| COMPASSの登録ページ（`/library-registration/`）は計測なし、CSPも厳格 | 個人情報を扱うので、計測しない方針を保つ。成果は「登録ボタンを押した」まで | compass `_headers` |
+| `yuto-matsui.com` の未知のpathは、COMPASSへ301で転送される | 新しいpathには転送規則の変更が要る。入口は**サブドメイン**に置いて避ける | [切替後の設定](../deployments/2026-11-15-after.json) `returnRule` |
+| GA4は、クロスドメイン設定に入れたサイトへのクリックを外部クリックとして[記録しない](https://support.google.com/analytics/answer/10071811?hl=en) | 製品リンクのクリックは、専用のイベントで送る | Google公式 |
+| WAFの連続アクセス制限は無料プランで1本だけ。Contactが使用中で、条件はpathのみ、回数はIP単位 | 記録用の入口を同じ規則に足すと、回数を共有してContactを巻き込む | [Contact実装案](../contact/implementation-plan.md) §7.4 |
+| 無料プランでは、Pages FunctionsとWorkersが[1日10万リクエストの枠を共有する](https://developers.cloudflare.com/pages/functions/pricing/)。D1の1日の枠も[アカウント単位](https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/) | 記録用の入口に大量のアクセスが来ると、**Contactの受付まで止まる** | Cloudflare公式 |
+
+## 4. 全体構成
+
+```text
+[3サイトのブラウザー]
+  ├─ GA4タグ ─────────────▶ GA4 ──日次──▶ BigQuery（asia-northeast1）
+  │    （ym_sid を付ける）                       │
+  └─ 自前の記録                                  │ 1日1回、集計だけを取り込む
+       POST https://t.yuto-matsui.com/v1/e       │
+                 │                               ▼
+        Worker「analytics-edge」          Worker「analytics-admin」
+          t.   記録の受付                   admin. 管理画面とAPI（Cloudflare Access）
+          go.  専用リンクの転送              cron   取り込み・知らせ・削除
+                 │                               │        │
+                 └──▶ D1「yuto-matsui-analytics」◀┘        └──▶ D1「yuto-matsui-contact」
+                                                              （読むだけ。既存のまま）
+                      外部：GitHub API、Search Console API、BigQuery API、メール送信
+```
+
+**Workerを2つに分ける理由**：公開の入口（edge）には、問い合わせの個人情報とGoogleの鍵を持たせない。edgeに不具合があっても、漏れるのは匿名の閲覧記録までになる。
+
+| | `analytics-edge` | `analytics-admin` |
+|---|---|---|
+| ホスト | `t.yuto-matsui.com`、`go.yuto-matsui.com` | `admin.yuto-matsui.com` |
+| 公開範囲 | 誰でも | オーナーだけ |
+| binding | `ANALYTICS_DB` | `ANALYTICS_DB`、`CONTACT_DB`、`REPORT_MAIL`（宛先固定のメール送信） |
+| secret | なし | `GOOGLE_SA_KEY`、`GITHUB_TOKEN` |
+| 定期実行 | なし | あり（§10） |
+
+- どちらも `workers_dev = false`、`preview_urls = false` にし、既定のURLから入れないようにする。
+- ソースはこのrepositoryの `workers/edge/` と `workers/admin/`、migrationは `workers/migrations/` に置く。Pagesのbuild（`functions/` は1本だけ、という検査を含む）には影響させない。
+- 配信はCloudflareのGit連携（Workers Builds）で、mainへのmergeで自動公開する。監視pathを `workers/**` に絞る。
+- 既存のPages、`functions/api/contact.ts`、`public/_routes.json` の構成は変えない。
+
+## 5. 言葉の定義
+
+| 言葉 | 定義 |
+|---|---|
+| 人（閲覧者） | ブラウザーごとの乱数ID（`vid`）の数。同じ人がPCとスマートフォンで見れば2人になる |
+| 訪問 | `sid` の数。30分操作がなければ、次は新しい訪問。3サイトを移っても、サイト間リンクで進めば1つの訪問 |
+| 国内 | Cloudflareが判定した国が日本。画面の初期値は国内、切り替えで全世界 |
+| 実際の人数 | `class = 'human'` だけの数。自分・自動アクセス・疑わしいアクセス・テストを除く |
+| 終わり近くまで読んだ | 最後のセクションを1秒以上表示し、**かつ**全セクションの半分以上を1秒以上表示した。目次リンクで末尾へ飛んだだけの人は数えない |
+| 成果の経路 | その訪問の入口。別の日に戻ってきた人の成果は、戻ってきた日の入口に付く |
+
+Safariは、7日間使わないサイトのブラウザー内の保存を[消す](https://webkit.org/?p=10218)。久しぶりに来たSafariの人は、新しい人として数えられる。
+
+### 5.1 3段階と行動の対応
+
+| サイト | 段階 | 行動（イベント名） |
+|---|---|---|
+| yuto-matsui.com | 閲覧 | `read_end`（`/`、`/en/`） |
+| | 興味 | `product_open` のうち `cytellect`、`topos` |
+| | 成果 | `contact_submit` |
+| | 補助 | `link_click`（`github`、`instagram`、`press_*`）、`product_open` の `interactive`、`compass` |
+| Cytellect | 閲覧 | `read_end`（`/`） |
+| | 興味 | `demo_open`、`demo_step`、`consult_click` |
+| | 成果 | `store_click`、`download_click`、Cytellect経由の `contact_submit` |
+| COMPASS | 閲覧 | `page_view` |
+| | 興味 | `interactive_demo_open` |
+| | 成果 | `library_register_click`、`join_submit`、`contact_submit` |
+
+- 要件からの変更が1つある。Cytellectの「導入相談を押した」を成果から**興味**へ移し、実際に送信されたときを成果にする。押しただけの人と送信した人を、二重に成果と数えないため（§15の3）。
+- `demo_open` は、押したボタンではなく `/demo` が開いたときに記録する。検索などから直接デモに来た人も含めるため。
+- Cytellect経由の問い合わせは、yuto-matsui.comとCytellectの両方の行に出る（`visit_stages` に両サイトの行を足す）。3サイトの合計では1人と数える。
+- 段階は順番を強制しない。読まずにStoreへ進んだ人も成果に入る。割合の分母は、そのサイトに来た人数。
+- 画面では**人数を主**にする。分母が20人未満のときは割合を出さず、「参考」と表示する。
+
+## 6. ブラウザー側の記録
+
+### 6.1 置き方
+
+約100行の小さい部品を、3つのrepositoryにそれぞれ置く。共通のscriptを外から読み込む形は、COMPASSとCytellectのCSPを広げるうえ、1か所の不具合が3サイトに及ぶので採らない。送る形式（§6.3）を契約とし、各repositoryのテストで守る。
+
+| サイト | 置き場所 | CSPの変更 |
+|---|---|---|
+| yuto-matsui.com | `src/shared/analytics/` に追加し、3つのlayoutから読む | なし（CSPを使っていない） |
+| Cytellect | 既存の `lp-metrics.js` のiframe内。**Googleのタグの成否に関係なく動く**ように、準備完了の合図をタグの読み込みから切り離す | iframe用のCSPの `connect-src` に `https://t.yuto-matsui.com` を足す。本体は変えない |
+| COMPASS | official・interactiveのlayout | `/community/join/*` と `/contact/*` の `connect-src` に足す |
+
+### 6.2 動かさない条件
+
+- hostnameが本番でない（Preview、local、旧URL）。
+- `navigator.webdriver` がtrue。ただし監視用の `?ym_test=1` が付いたときは、自前の記録だけをテストとして送る（§11.3）。
+- ブラウザーが「追跡しない」（GPCまたはDNT）を示している。いまCytellectだけが守っている扱いを、3サイトにそろえる（§15の4）。
+- 訪問者がプライバシーのページで計測を止めた（`ym_off`）。
+
+自分の端末（`ym_self`）ではGA4を起動せず、自前の記録は `self` として送る。
+
+### 6.3 送る形式（契約 v1）
+
+`fetch(url, { method: 'POST', keepalive: true, credentials: 'omit', mode: 'cors' })` で、`Content-Type: text/plain` のJSONを送る。text/plainにするのは、余分な事前確認の通信（preflight）を起こさないため。
+
+```json
+{
+  "v": 1,
+  "site": "yuto",
+  "vid": "6f1c…（UUID）",
+  "sid": "0b7e…（UUID）",
+  "pv": "c2aa…（UUID、ページ表示ごと）",
+  "self": false,
+  "entry": { "ref": "https://www.google.com", "utm_source": "", "utm_medium": "", "utm_campaign": "" },
+  "events": [
+    { "q": 1, "n": "page_view", "p": "/", "ago": 5200 },
+    { "q": 2, "n": "section", "p": "/", "t": "top", "ms": 4100, "ago": 900 },
+    { "q": 3, "n": "product_open", "p": "/", "t": "cytellect", "ago": 0 }
+  ]
+}
+```
+
+- `ago` は「送信の何ミリ秒前か」。端末の時計のずれに影響されないよう、時刻はサーバーで決める。
+- `entry` は訪問の最初の送信だけに付ける。参照元はoriginだけで、pathとqueryは送らない。
+- 送るタイミングは、ページを開いたとき、10秒ごと（たまっているときだけ）、クリックしたとき、タブを隠したとき。
+- 画面が見えていて操作が続いている間だけ、60秒ごとに `ping` を送る。「いま見ている人」に使い、イベントの行は作らない。
+- **送らないもの**：入力した文字、フォームの内容、リンクのURL、URLのquery、画面の文字、画像、マウスの動き。クリックは、あらかじめ決めた名前だけを送る。Cytellectの解析画面（`/workspace`）とCOMPASSの登録ページは、これまでどおり計測しない。
+
+### 6.4 セクションの測り方
+
+画面の中央の線が入っているセクションを「いま読んでいる場所」とし、切り替わったときに、そこにいた時間を送る。どの高さのセクションでも同時に1つに決まり、最後に送ったセクションが「離れた場所」になる。
+
+| ページ | 上からの順番（最後が終点） |
+|---|---|
+| JP `/` | `top` `expertise` `fragments` `products` `work` `credentials` `media` `story` `off-hours` `contact-cta` |
+| EN `/en/` | `top` `expertise` `fragments` `statement` `work` `experience` `media` `off-hours` `contact` |
+| Cytellect `/` | `top` `mission` `workflow` `reasons` `start` `download`（`mission` と `reasons` は `data-stage` で特定する） |
+| COMPASS `/` ほか | `top` `vision` `experience` `technology` `resources` `community` `founder` `contact` のうち、そのページにあるもの |
+
+順番は各repositoryの定数に置き、build後のHTMLに全部のidがあることをテストで確かめる。Cytellectの `start` と `download` の順は、実装時に描画後の画面で確かめる。
+
+### 6.5 サイト間の引き継ぎ
+
+3サイト間のリンクは、押した瞬間に `?_ym=<vid>.<sid>.<時刻>.<selfか>` を足す。
+
+1. 受け取った側は、時刻が2分以内なら `vid` と `sid` を引き継ぎ、同じ訪問として続ける。
+2. 受け取ったら、すぐURLから `_ym` を消す。コピーして共有されたURLで、別の人が同じ人にならないようにするため。
+3. 2分を過ぎたもの、形の違うものは無視する。
+
+自分の端末の印も一緒に渡るので、自分のサイトから進めばCytellectとCOMPASSでも自動で除かれる。
+
+yuto-matsui.comでは、既存の `LinkerUrlCleanup` と同じ「元の `replaceState` を使い、余分なpage_viewを出さない」方式で消す。`_gl` の扱いは変えない。
+
+### 6.6 GA4に足すイベント
+
+GA4には、次を `gtag('event', …)` で送る。既存の名前は変えず、過去とつながるようにする。
+
+| サイト | 追加・変更 |
+|---|---|
+| 共通 | すべてのイベントに `ym_sid` を付ける（`gtag('config', …)` のパラメーター） |
+| yuto-matsui.com | `read_end`、`product_open`（`content_id`）、`contact_submit` |
+| Cytellect | `read_end`。LPの3つのデモボタンは `demo_step_click` から `example_click` に移し、`content_id` を `example_image` などに分ける。`utm_source`・`utm_medium`・`utm_campaign` だけを、英小文字・数字・`-`・`_` に限って通す |
+| COMPASS | `fsl_cta_click` を `gtag('event')` で送る。`join_submit`、`contact_submit` を追加。`navigator.webdriver` と本番以外を除く |
+
+送信完了のイベントは、サーバーが成功を返して完了画面に切り替わったときだけ送る。氏名・メール・本文は、GA4にも自前の記録にも送らない。
+
+## 7. 受付（analytics-edge）
+
+### 7.1 `POST /v1/e` の処理順
+
+1. POST以外は405。本文は8KBまで。1回のイベントは30件まで。
+2. `Origin` が3サイトのどれかで、`site` と組が合うこと。合わなければ403。
+3. 形式を検証する。IDはUUID、イベント名とpathは**サイトごとの許可リスト**、`t` は英小文字・数字・`_`・`-` の40文字まで。リストにないpathは `other` に置き換える。URLに個人情報が混ざっても保存されない。
+4. `class` を決める（§7.2）。`bot` は件数だけを数えて終わる。
+5. その日の書き込み上限（§12）を超えていれば、保存せず204を返す。
+6. D1へまとめて書く。`(pv, q)` が同じ行は無視するので、再送しても二重にならない。
+7. 204を返す。失敗しても、サイトの表示や操作には影響しない。
+
+IPアドレスとUser-Agentは**保存しない**。判定に使うだけで捨てる。
+
+### 7.2 アクセスの分類
+
+| class | 条件 | 保存 | 画面 |
+|---|---|---|---|
+| `human` | 下のどれにも当たらない | する | 初期表示 |
+| `self` | `ym_self` の印がある、または管理画面で「自分」にした | する | 切り替えで表示 |
+| `suspect` | クラウド事業者のネットワークから来た、または1秒も表示されていない | する | 件数だけ表示。中身を見て人に戻せる |
+| `bot` | 自動巡回を名乗るUser-Agent | 件数だけ | 件数だけ表示 |
+| `test` | 監視用のアクセス | する（7日で消す） | 状態の画面だけ |
+
+- 人が使う中継網（iCloudプライベートリレーなど）は `suspect` にしない。クラウド事業者の一覧はコードに持ち、誤判定が見つかれば直す。
+- 新しい訪問は `suspect` で始まり、1秒以上の表示が届いた時点で `human` に上がる。クラウド事業者から来たものは上がらない。
+
+### 7.3 入口（経路）の判定
+
+上から順に当てはめ、最初に当たったものにする。
+
+1. 専用リンク（`utm_campaign` が `links` の番号と一致）
+2. その他の `utm_`
+3. 参照元のホスト：検索、SNS、AI（ChatGPT、Perplexityなど）、記事（note、Qiita、Zenn、報道）、GitHub、自分の3サイト、その他のサイト
+4. 直接（参照元なし。アプリ内のリンク、ブックマーク、URLの直接入力が混ざる）
+
+SNSのアプリは参照元を渡さないことが多く、「直接」に入る。正確に知りたい発信には専用リンクを使う。
+
+### 7.4 専用リンク `go.yuto-matsui.com/<番号>`
+
+- 登録済みの番号なら、`utm_source`（媒体）・`utm_medium`（種類）・`utm_campaign`（番号）を付けて302で転送する。301ではブラウザーが覚えてしまい、あとで行き先を変えられない。
+- 行き先は3サイトのURLだけを許す。知らない番号は `https://yuto-matsui.com/` へ送る。
+- 印刷物に載るので、番号は消さない・使い回さない。使い終わった番号は「終了」にするが、転送は続ける。
+- 転送の回数は別に数える。リンクのプレビューを作る自動アクセスも含むため、人数にはページ側の記録を使う。
+
+## 8. データの形（D1 `yuto-matsui-analytics`）
+
+時刻はUTCのミリ秒、`day` は日本時間の `YYYY-MM-DD`。
+
+```sql
+CREATE TABLE visits (
+  sid           TEXT PRIMARY KEY,
+  vid           TEXT NOT NULL,
+  class         TEXT NOT NULL CHECK (class IN ('human','self','suspect','test')),
+  class_reason  TEXT,
+  started_at    INTEGER NOT NULL,
+  last_at       INTEGER NOT NULL,
+  day           TEXT NOT NULL,
+  entry_site    TEXT NOT NULL CHECK (entry_site IN ('yuto','cytellect','compass')),
+  entry_path    TEXT NOT NULL,
+  channel       TEXT NOT NULL,
+  referrer_host TEXT,
+  utm_source    TEXT,
+  utm_medium    TEXT,
+  link_code     TEXT,
+  country       TEXT,
+  region        TEXT,
+  device        TEXT CHECK (device IN ('mobile','tablet','desktop')),
+  cur_site      TEXT NOT NULL,
+  cur_path      TEXT NOT NULL,
+  cur_section   TEXT
+) WITHOUT ROWID;
+CREATE INDEX visits_day  ON visits (day, class);
+CREATE INDEX visits_vid  ON visits (vid);
+CREATE INDEX visits_last ON visits (last_at);
+
+CREATE TABLE events (
+  pv     TEXT NOT NULL,
+  q      INTEGER NOT NULL,
+  sid    TEXT NOT NULL,
+  at     INTEGER NOT NULL,
+  site   TEXT NOT NULL,
+  path   TEXT NOT NULL,
+  name   TEXT NOT NULL,
+  target TEXT,
+  ms     INTEGER,
+  PRIMARY KEY (pv, q)
+) WITHOUT ROWID;
+CREATE INDEX events_sid ON events (sid, at);
+
+-- 訪問ごと・サイトごとに到達した段階。一覧と経路の画面はこの表だけで描ける。
+CREATE TABLE visit_stages (
+  sid      TEXT NOT NULL,
+  site     TEXT NOT NULL,
+  stage    TEXT NOT NULL CHECK (stage IN ('visit','read','interest','result')),
+  action   TEXT NOT NULL,
+  first_at INTEGER NOT NULL,
+  PRIMARY KEY (sid, site, stage, action)
+) WITHOUT ROWID;
+
+CREATE TABLE excluded_daily (
+  day TEXT NOT NULL, site TEXT NOT NULL, reason TEXT NOT NULL, n INTEGER NOT NULL,
+  PRIMARY KEY (day, site, reason)
+) WITHOUT ROWID;
+
+CREATE TABLE links (
+  code        TEXT PRIMARY KEY,
+  label       TEXT NOT NULL,
+  medium      TEXT NOT NULL CHECK (medium IN ('card','talk','sns','article','mail','other')),
+  source      TEXT NOT NULL,
+  dest_url    TEXT NOT NULL,
+  created_at  INTEGER NOT NULL,
+  archived_at INTEGER
+) WITHOUT ROWID;
+CREATE TABLE link_hits (
+  code TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL,
+  PRIMARY KEY (code, day)
+) WITHOUT ROWID;
+
+CREATE TABLE annotations (
+  id      TEXT PRIMARY KEY,
+  day     TEXT NOT NULL,
+  site    TEXT NOT NULL,
+  kind    TEXT NOT NULL CHECK (kind IN ('release','article','talk','other')),
+  title   TEXT NOT NULL,
+  url     TEXT,
+  origin  TEXT NOT NULL CHECK (origin IN ('manual','github')),
+  hidden  INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+CREATE INDEX annotations_day ON annotations (day);
+
+CREATE TABLE github_daily (
+  repo TEXT NOT NULL, day TEXT NOT NULL,
+  views INTEGER, view_uniques INTEGER, clones INTEGER, clone_uniques INTEGER, stars INTEGER,
+  PRIMARY KEY (repo, day)
+) WITHOUT ROWID;
+CREATE TABLE search_daily (
+  property TEXT NOT NULL, day TEXT NOT NULL, query TEXT NOT NULL,
+  clicks INTEGER NOT NULL, impressions INTEGER NOT NULL, position REAL NOT NULL,
+  PRIMARY KEY (property, day, query)
+) WITHOUT ROWID;
+-- query を分けない合計。search_daily との差が「非公開の言葉」になる。
+CREATE TABLE search_totals (
+  property TEXT NOT NULL, day TEXT NOT NULL,
+  clicks INTEGER NOT NULL, impressions INTEGER NOT NULL,
+  PRIMARY KEY (property, day)
+) WITHOUT ROWID;
+CREATE TABLE ga4_daily (
+  site TEXT NOT NULL, day TEXT NOT NULL, country TEXT NOT NULL,
+  event TEXT NOT NULL, events INTEGER NOT NULL, users INTEGER NOT NULL, visits INTEGER NOT NULL,
+  PRIMARY KEY (site, day, country, event)
+) WITHOUT ROWID;
+
+-- 閲覧の記録を消したあとも残す、人を特定しない月ごとの合計。
+CREATE TABLE monthly_totals (
+  month TEXT NOT NULL, site TEXT NOT NULL, scope TEXT NOT NULL,
+  metric TEXT NOT NULL, item TEXT NOT NULL, value INTEGER NOT NULL,
+  PRIMARY KEY (month, site, scope, metric, item)
+) WITHOUT ROWID;
+
+CREATE TABLE usage_daily (day TEXT PRIMARY KEY, writes INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE job_runs (
+  job TEXT NOT NULL, day TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('ok','failed','partial')),
+  detail TEXT, finished_at INTEGER NOT NULL,
+  PRIMARY KEY (job, day)
+) WITHOUT ROWID;
+CREATE TABLE alerts (
+  key TEXT PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL,
+  created_at INTEGER NOT NULL, sent_at INTEGER, resolved_at INTEGER
+) WITHOUT ROWID;
+```
+
+### 8.1 代表的な問い合わせ
+
+毎日見る画面の一覧（期間・国内・人だけ）：
+
+```sql
+SELECT s.site, s.stage, COUNT(DISTINCT v.vid) AS people
+FROM visits v JOIN visit_stages s ON s.sid = v.sid
+WHERE v.day BETWEEN ?1 AND ?2 AND v.class = 'human' AND (?3 = 'all' OR v.country = 'JP')
+GROUP BY s.site, s.stage;
+```
+
+成果につながった経路：
+
+```sql
+SELECT v.channel, COUNT(DISTINCT v.vid) AS people,
+       COUNT(DISTINCT CASE WHEN r.sid IS NOT NULL THEN v.vid END) AS result_people
+FROM visits v LEFT JOIN visit_stages r ON r.sid = v.sid AND r.stage = 'result'
+WHERE v.day BETWEEN ?1 AND ?2 AND v.class = 'human' AND (?3 = 'all' OR v.country = 'JP')
+GROUP BY v.channel ORDER BY people DESC;
+```
+
+yuto-matsui.comからCytellectへ進んだ人の、その先：
+
+```sql
+SELECT COUNT(DISTINCT v.vid) AS moved,
+       COUNT(DISTINCT CASE WHEN d.sid IS NOT NULL THEN v.vid END) AS opened_demo,
+       COUNT(DISTINCT CASE WHEN t.sid IS NOT NULL THEN v.vid END) AS went_to_store
+FROM visits v
+JOIN visit_stages y ON y.sid = v.sid AND y.site = 'yuto' AND y.stage = 'visit'
+JOIN visit_stages c ON c.sid = v.sid AND c.site = 'cytellect' AND c.stage = 'visit' AND c.first_at >= y.first_at
+LEFT JOIN visit_stages d ON d.sid = v.sid AND d.site = 'cytellect' AND d.action = 'demo_open' AND d.first_at >= c.first_at
+LEFT JOIN visit_stages t ON t.sid = v.sid AND t.site = 'cytellect' AND t.action = 'store_click' AND t.first_at >= c.first_at
+WHERE v.day BETWEEN ?1 AND ?2 AND v.class = 'human' AND (?3 = 'all' OR v.country = 'JP');
+```
+
+### 8.2 保存期間
+
+| 対象 | 期間 |
+|---|---|
+| `visits`、`events`、`visit_stages` | 14か月。前年の同じ月と比べられる長さ。消す前に `monthly_totals` へ合計を残す |
+| BigQueryのGA4の生データ | 14か月（表の有効期限で自動削除）。自前とそろえる |
+| `monthly_totals`、`github_daily`、`search_*`、`ga4_daily`、`links`、`annotations` | 無期限（人を特定しない数字と、自分で書いた記録） |
+| 問い合わせ | 既存のまま（無期限） |
+
+## 9. 管理画面（analytics-admin）
+
+### 9.1 入口の守り
+
+- `admin.yuto-matsui.com` 全体をCloudflare Accessで守り、オーナーのメールアドレス1つだけを許す。[50人まで無料](https://www.cloudflare.com/plans/sase-zero-trust.md)。
+- Worker側でも、`Cf-Access-Jwt-Assertion` の署名・発行元・対象（aud）を毎回[検証する](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)。Accessの設定を誤って外しても、中身は出ない。画面のファイルも検証のあとに返す（`run_worker_first`）。
+- 書き込みのAPIは、`Origin` が自分自身で、JSONであることも条件にする。
+- 応答には `Cache-Control: no-store`、`X-Robots-Tag: noindex`、外部を一切読まないCSPを付ける。
+- 問い合わせの本文は文字としてだけ描き、HTMLとして解釈しない。`CONTACT_DB` には `SELECT` しか送らないことをテストで確かめる（D1のbindingには読み取り専用の設定がないため）。
+
+### 9.2 画面
+
+| 画面 | 内容 | 要件 |
+|---|---|---|
+| 今日 | 3サイトの一覧（来た人、閲覧、興味、成果の人数と割合）。直近30分の訪問と、2分以内に動きのあった「いま見ている人」のサイト・ページ・セクション。押されたリンクの順位。除いた件数（自分・自動・疑わしい）。期間は今日・7日・30日 | 3サイトの一覧、実際の人数、いま見ている人、リンクの順位 |
+| 問い合わせ | 新しい順に、日時・種類・どのサイトとリンクから来たか・氏名・所属・返信先・本文・通知の状態。COMPASSは「送信の件数」だけを出し、本文はメールで見る案内を付ける | 届いた問い合わせ |
+| 訪問 | 訪問の一覧。1件を開くと、入口 → ページ → セクションと滞在 → 押したもの、を時刻順に出す。「自分として除く」「人に戻す」 | 訪問ごとの記録 |
+| 流れ | yuto-matsui.com → Cytellect → デモ → Storeの人数と、間で離れた人数。3サイト間の行き来 | サイト間の流れ |
+| 読まれた場所 | ページごとに、各セクションに着いた人の割合、平均の滞在、離れた人数 | 読まれた場所 |
+| 経路 | 経路ごとの人数・興味・成果。検索の言葉（表示回数・クリック・順位）と「非公開の言葉」の合計 | 検索された言葉、成果につながった経路 |
+| リンク | 専用リンクの作成・終了、QRコード（SVG・PNG）、リンクごとの人数と成果 | 専用リンクとQRコード |
+| 推移 | 日・週・月のグラフに出来事を重ねる。今週と先週、今月と先月の差。GitHubの閲覧数とスター | 推移グラフ、期間の比較、GitHubの反応 |
+| 状態 | 定期実行の結果、最後に届いた記録、GA4との照合、今日の書き込み量、自分の端末の登録 | 計測の停止 |
+
+- 期間の比較は、途中の週や月では**同じ曜日・同じ日まで**で比べる。
+- 検索の言葉は、サイト全体の集計だけを出す。訪問や成果とは結び付けられない。[検索した人が少ない言葉は、Googleが非公開にする](https://developers.google.com/search/blog/2022/10/performance-data-deep-dive)。
+- 画面はReactの静的なファイルとJSONのAPIで作る。グラフは自前のSVGで描き、外部のグラフ部品は使わない。スマートフォンの幅を先に作る。
+
+### 9.3 自分の端末の登録
+
+1. 管理画面を開くたびに、サーバーが `.yuto-matsui.com` に `ym_self=1` のcookieを付け直す。yuto-matsui.comではこれだけで除かれる。サーバーが付けたcookieなので、Safariの7日の制限にかかりにくい。
+2. CytellectとCOMPASSは別のドメインなので、「状態」画面のボタンから `?ym_self=1` で一度ずつ開く。
+3. 登録前の訪問や、印が消えたときの訪問は、訪問の画面で「自分として除く」を押す。そのブラウザーの過去と今後の訪問がまとめて除かれる。
+
+GA4の過去の数字からは、正確には除けない。
+
+### 9.4 問い合わせの経路の記録
+
+- `POST /api/contact` に `source`（`{ "site": "cytellect", "link": "a1b2" }`）を足し、`inquiries` に `source_site` と `source_link` の2列を足す。どちらも空を許す。
+- Cytellectの「導入相談」「お問い合わせ」のリンクを `https://yuto-matsui.com/contact/?from=cytellect` にする。それ以外は、訪問の入口から決める。
+- `source` の値がおかしいときは**空にして受け付ける**。経路のために問い合わせを落とさない。
+- 問い合わせには訪問IDを保存しない。ただし送信の時刻が両方に残るので、照らし合わせれば閲覧の記録と結び付けられる。管理画面にはその機能を作らず、プライバシーの説明にこの事実を書く。
+- 列の追加は、コードより**先に**本番とPreviewの両方のDBへ適用する。逆にすると、保存に失敗してContactが503になる。
+
+## 10. 定期実行と取り込み
+
+時刻は日本時間。すべて `job_runs` に結果を残し、失敗した日は次の回でやり直す。
+
+| 実行 | 内容 |
+|---|---|
+| 毎時07分 | 急増の判定、計測の停止の判定、書き込み量の確認 |
+| 毎日05:23 | GitHub（閲覧・複製・スター）、Search Console（直近5日を取り直す）、サイトの更新を出来事に追加、期限切れの削除（1回5,000行まで） |
+| 毎日21:41 | BigQueryから前日と前々日のGA4の集計を取り込む |
+| 月曜08:11 | 週のまとめを送る |
+
+### 10.1 BigQuery
+
+- Google Cloudのprojectに**課金アカウントを付ける**。付けない場合（sandbox）、表は[60日で消える](https://docs.cloud.google.com/bigquery/docs/sandbox)ので、BigQueryを足す意味の大半がなくなる。
+- 費用は、[毎月の無料枠](https://docs.cloud.google.com/free/docs/free-cloud-features)（保存10GiB、読み取り1TiB）に収まる見込み。予算の通知を低い金額で設定する。1回の読み取り量にも `maximumBytesBilled` で上限をかけ、超えた場合は課金されずに失敗させる。
+- 書き出しは「毎日」だけにする。ストリーミングは有料で、すぐ見る用途は自前の記録が受け持つ。
+- データの場所は `asia-northeast1`。あとから変えられない。
+- 取り込み用のservice accountには、projectの `BigQuery Job User` と、GA4のdatasetだけの `BigQuery Data Viewer` を付ける。
+
+```sql
+SELECT
+  CASE device.web_info.hostname
+    WHEN 'yuto-matsui.com' THEN 'yuto'
+    WHEN 'cytellect.app' THEN 'cytellect'
+    WHEN 'compass-official.pages.dev' THEN 'compass' END AS site,
+  event_date AS day,
+  IF(geo.country = 'Japan', 'JP', 'other') AS country,
+  event_name AS event,
+  COUNT(*) AS events,
+  COUNT(DISTINCT user_pseudo_id) AS users,
+  COUNT(DISTINCT (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'ym_sid')) AS visits
+FROM `<project>.analytics_<property>.events_*`
+WHERE _TABLE_SUFFIX IN (@d1, @d2)
+  AND device.web_info.hostname IN ('yuto-matsui.com', 'cytellect.app', 'compass-official.pages.dev')
+GROUP BY site, day, country, event;
+```
+
+照合の画面は、日ごと・サイトごとに「GA4の人数 ÷ 自前の人数」を出す。訪問を1件ずつ突き合わせる分析はBigQueryで直接行う。突き合わせ用のSQLは、実装時に `docs/analytics/` へ置く。
+
+### 10.2 Search Console
+
+- 3サイトのプロパティ：`sc-domain:yuto-matsui.com`、`sc-domain:cytellect.app`、`https://compass-official.pages.dev/`。
+- 同じservice accountを、各プロパティの「制限付き」のユーザーに足す。画面で拒まれる場合は、オーナーのOAuthの更新トークンに切り替える。
+
+### 10.3 GitHub
+
+- 閲覧数と複製数は[直近14日分しか取れない](https://docs.github.com/en/rest/metrics/traffic)。**早く始めるほど残る**ので、段階2の最初に動かす。
+- 対象：`cytellect`、`yuto-matsui-site`、`compass`、`compass-interactive`、`devfest2026-t167`（Topos）。
+- fine-grained tokenに、対象repositoryの `Administration: Read` だけを付ける。期限が切れると取り込みが失敗し、「状態」画面とメールで分かる。
+- サイトの更新は、各repositoryのmainの履歴から `feat` と `content` のcommitを拾い、`release` の出来事として足す。不要なものは画面で隠せる。
+
+## 11. 知らせ
+
+宛先を固定したメール送信のbindingで、確認済みの受信先に送る。[確認済みの受信先への送信は無料](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)。本文に問い合わせの内容は入れない。
+
+### 11.1 アクセスの急増
+
+- 条件：直近24時間の人数が**20人以上**で、かつ過去28日の1日あたり人数の中央値の**3倍以上**。サイトごとに判定し、同じサイトは24時間に1通まで。
+- 中身：人数、経路と参照元の上位、都道府県の上位、入口のページ、専用リンク、その人たちの興味と成果。
+
+### 11.2 週のまとめ
+
+- 月曜の朝に、先週の人数・段階・経路を先々週と並べて送る。
+- 「次に直すとよい場所」は規則で選ぶ。候補は、離れた人が最も多いセクション、押されていない主要ボタン、来た人は多いのに興味へ進まない経路。
+- **根拠が20人未満の候補は出さない**。1つもなければ「人数が少なく、まだ判断できません」と書く。
+- 最初は規則と定型文だけで作る。少ない人数の数字をAIに説明させると、偶然の増減に理由を付けてしまうため。
+
+### 11.3 計測の停止
+
+問い合わせなどは0件の週が普通なので、「途絶えた」だけでは故障と区別できない。次の3つで見分ける。
+
+1. **毎日の試し操作**：GitHub Actionsから、3サイトを `?ym_test=1` で開き、最後まで読み、主要なボタンを押す（移動は止める）。フォームは送信しない。朝までに、決めた一覧のイベントがそろっていなければ知らせる。この実行自体が止まったときも「届かない」として気付ける。公開repositoryの定期実行は[60日動きがないと止まる](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)ため、この性質が要る。
+2. **問い合わせとの突き合わせ**：直近7日で、D1に問い合わせが2件以上あるのに `contact_submit` が0件なら知らせる。
+3. **GA4との突き合わせ**：自前にはあるのにGA4では7日続けて0件のイベント、またはその逆があれば知らせる。
+
+COMPASSの送信完了は、本番で試し操作ができない。CIの模擬送信で守り、画面には最後に記録された日を出す。
+
+## 12. 費用と、Contactを守る仕組み
+
+無料プランでは、記録用の入口とContactが同じ1日の枠を使う（§3）。書き込みの上限だけでは、リクエスト数の枠を守れない。
+
+| 層 | 内容 | 守れるもの |
+|---|---|---|
+| ブラウザー | まとめて送る。1ページの送信回数に上限を置く | 普段の量 |
+| WAFのカスタムルール | `/v1/e` のPOSTで、3サイト以外の `Origin` を止める | 単純な連打。偽装は通る |
+| 書き込みの上限 | 1日の書き込み行数が決めた値に達したら、記録だけを止めて知らせる | D1の枠 |
+| **Workers Paid（月5ドル）** | 1日10万リクエストの[上限がなくなる](https://developers.cloudflare.com/workers/platform/pricing/) | Contactの受付 |
+
+**推奨は、段階2の公開前にWorkers Paidにすること。** 問い合わせは最も大事な成果で、計測のために止まる可能性を残すのは割に合わない。無料のまま始める場合は、「記録用の入口が狙われると、その日のContactも止まりうる」ことを受け入れる形になる。
+
+その他（D1、Access、BigQuery、Search Console、GitHub、メール）は無料枠に収まる見込み。
+
+## 13. プライバシー
+
+[GA4の規約](https://support.google.com/analytics/answer/7124332?hl=en)は、計測していることとcookieの利用をプライバシーポリシーで示すよう求めている。いま3サイトのソースに、サイトの計測についての説明は見つからない。自前の記録を**公開する前に**、説明を先に出す。
+
+- `https://yuto-matsui.com/privacy/` を新しく作り、3サイトの計測をまとめて説明する。CytellectとCOMPASSからはリンクする。
+- 書くこと：集めるもの（見たページとセクション、押したボタン、来た経路、国と都道府県、端末の種類、乱数のID）、集めないもの、GA4・BigQuery・Cloudflareを使うこと、3サイトをつないで見ること、保存期間、問い合わせに経路を付けることと時刻で照合できること、止め方。
+- 「計測を止める」ボタンを置く（サイトごと）。
+- このpathはCOMPASSへの転送規則に当たるので、除外条件に `/privacy` と `/privacy/` を足す（T3）。
+- Cytellectの `docs/security.md` には「サイト間で利用者をつながない」「queryを送らない」という趣旨の記述がある。この設計はそれを変えるので、同じPRで書き換える。既存の `/privacy` ページも直す。
+- 文面はオーナーが確定する。電気通信事業法の外部送信の規律や個人情報保護法に当たるかどうかは、この設計では判断していない。
+
+## 14. 進め方
+
+実装は、段階ごとに小さいPRに分ける。段階の後ろの表記はAGENTS.mdの区分。
+
+### 段階0：連携だけ先に（オーナーの操作）
+
+過去にさかのぼれないものから始める。
+
+- [ ] Google Cloudのprojectを作り、課金アカウントと予算の通知を付ける
+- [ ] GA4の管理画面でBigQueryにリンクする（毎日の書き出し、`asia-northeast1`）
+- [ ] 表の有効期限を14か月にする
+- [ ] GA4の「拡張計測機能」と「クロスドメイン測定」の現在の設定を控える
+
+### 段階1：GA4の計測を直す
+
+| PR | repository | 内容 | 区分 |
+|---|---|---|---|
+| 1-1 | yuto-matsui-site | `/privacy/` のページ、転送規則の除外 | T3 |
+| 1-2 | yuto-matsui-site | `contact_submit`・`product_open`・`read_end`、Cytellectのリンク先、GPC/DNT | T3 |
+| 1-3 | compass | 登録ボタンの送り方、`join_submit`・`contact_submit`、自動アクセスとPreviewの除外 | COMPASSの規則 |
+| 1-4 | cytellect | デモボタンの名前、`utm_`、自動アクセスの除外、`read_end`、`docs/security.md` | Cytellectの規則 |
+
+完了の条件：3サイトの各イベントが、テストではGoogleへの通信を止めた状態で1回ずつ出ること。本番では、オーナーがGA4のリアルタイム画面で受信を確かめること。
+
+### 段階2：自前の記録と毎日見る画面
+
+| PR | 内容 | 区分 |
+|---|---|---|
+| 2-1 | D1、`analytics-admin` の骨組み、Access、GitHubの毎日の保存 | T3 |
+| 2-2 | `analytics-edge` の受付と分類 | T3 |
+| 2-3 | yuto-matsui.comの記録（サイト間の引き継ぎ、自分の端末、`ym_sid`） | T3 |
+| 2-4 | cytellect・compassの記録とCSP | 各repositoryの規則 |
+| 2-5 | 今日・訪問・状態の画面 | T3 |
+| 2-6 | 問い合わせの経路（migration → Function → 画面） | T3 |
+
+完了の条件：
+- yuto-matsui.com → Cytellect → デモ → Storeと進む操作が、訪問1件に順番どおり並ぶ。
+- 自分の端末、`webdriver`、Preview、GPCの各条件で、`human` が増えない。
+- Accessを通らない要求と、偽のJWTの要求が、画面・API・ファイルのすべてで403になる。
+- 記録用のWorkerを止めても、3サイトの表示・リンク・Contactの送信が変わらない。
+- オーナーが実際の数字を1週間見て、画面の人数に納得する。
+
+### 段階3：発信の効果と知らせ
+
+流れ・読まれた場所・経路・リンク（QR）・推移の画面、出来事、急増の知らせ、毎日の試し操作、計測の停止の知らせ。
+
+完了の条件：印刷したQRをスマートフォンで読み、リンクごとの人数に1人増えること。1つのイベントをわざと止めた環境で、停止の知らせが出ること。
+
+### 段階4：外の数字と照合
+
+BigQueryの取り込みと照合の画面、Search Console、週のまとめ。
+
+完了の条件：GA4の人数が、BigQueryで直接数えた値と一致すること。Search Consoleの合計が、同じ期間の公式画面と一致すること。
+
+### 変更が必要な既存の決まり
+
+| 決まり | 変更 |
+|---|---|
+| AGENTS.md「ブラウザーテストから解析送信を行わない」 | 毎日の試し操作だけを例外にする。送り先は自前の記録で、`test` として分ける。GA4には送らない |
+| `docs/contact/inquiry-history.md` §5「管理者の確認方法」 | 管理画面での確認を足す。D1のconsoleは予備として残す |
+| `.github/workflows/ci.yml` | `workers/` だけの変更は、E2Eの代わりにWorkerの単体テストを走らせる |
+| `tsconfig.json` | `workers/` をサイトの型検査から外し、専用の設定で検査する |
+| E2Eの通信遮断（`tests/support/responsive-fixture.ts`） | `t.yuto-matsui.com` を遮断の対象に足す |
+
+### 復元手順
+
+| 起きたこと | 戻し方 |
+|---|---|
+| 記録用Workerの不具合 | カスタムドメイン `t.` を外す。サイト側は送信に失敗しても何も起きない |
+| サイト側の記録の不具合 | 該当のPRをrevertする。GA4の計測は残る |
+| 問い合わせの列の追加で問題 | Functionだけをrevertする。空を許す列なので、DBは戻さなくてよい |
+| 管理画面からの漏れの疑い | Accessの許可を外し、Workerのドメインを外す。Googleの鍵とGitHubのtokenを無効にする |
+| 専用リンク | `go.` は印刷物に載るため**止めない**。管理画面を止めても転送だけは残す |
+
+## 15. オーナーに決めていただくこと
+
+返事がなければ推奨案で進めるもの（1と2は、費用と公開に関わるので返事を待つ）。
+
+| # | 決めること | 推奨 | 期限 |
+|---|---|---|---|
+| 1 | Workers Paid（月5ドル）にするか | する。Contactを計測の巻き添えにしないため | 段階2の公開前 |
+| 2 | Google Cloudに課金アカウントを付けるか | 付ける。付けないとBigQueryの記録が60日で消える | 段階0 |
+| 3 | Cytellectの「導入相談を押した」を興味に移すか | 移す。送信されたら成果 | 段階2 |
+| 4 | 「追跡しない」設定の人を、3サイトとも計測から外すか | 外す。人数は少し減る | 段階1 |
+| 5 | 問い合わせに付ける情報 | サイトとリンクだけ。訪問の履歴とは結び付けない | 段階2 |
+| 6 | 閲覧の記録の保存期間 | 14か月 | 段階0 |
+| 7 | 毎日の試し操作を、テストの決まりの例外にするか | する | 段階3 |
+
+オーナーにしかできない操作：段階0の一式、Search Consoleへのservice accountの追加、GitHubのtokenの作成、Access（Zero Trust）の開始と許可するアドレスの登録、Workers Paidの契約。
+
+Cloudflareのtokenには、`Workers Scripts: Edit`、`Workers Routes: Edit`、`DNS: Edit`、`Zone WAF: Edit` を足す必要がある。段階2の作業の間だけ付け、終わったら外す。権限の名前は、付けるときに画面で確かめる。
+
+## 16. まだ確かめていないこと
+
+| 項目 | 確かめ方 | 外れた場合 |
+|---|---|---|
+| GA4の現在の管理設定（拡張計測、クロスドメイン） | 段階0でオーナーが控える | 外部クリックと `product_open` の重複を、どちらかに寄せる |
+| service accountがSearch Consoleに登録できるか | 段階4の最初に1件試す | OAuthの更新トークンに切り替える |
+| GA4のconfigに付けた `ym_sid` が、自動のイベントにも付くか | 段階1のあと、BigQueryで割合を見る | イベントごとに付ける |
+| WAFのカスタムルールで `Origin` を条件にできるか（無料プラン） | 段階2で画面を確かめる | Worker側の検査だけにする |
+| クラウド事業者の判定で、学校や会社の人を誤って除かないか | 最初の2週間、`suspect` を目で見る | 一覧から外す |
+| 本番サイトとCloudflareの現在の状態 | 段階1の前に確かめる。この設計はrepositoryのソースと過去の記録に基づく | 差分をこの文書に反映する |
+
+Microsoft Storeの数字を再開するときは、`store_daily` の表と、1日1回の取り込みを足す。ほかの部分は変えなくてよい。
