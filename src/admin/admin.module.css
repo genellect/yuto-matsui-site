@@ -74,6 +74,9 @@
 .choice label:has(input:focus-visible) { outline: 3px solid #316fd7; outline-offset: 2px; }
 .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
+.notes button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-soft); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.notes button:hover { color: var(--ink); }
+
 /* The three sites, their lines and the one place they arrive. */
 .arrival { display: grid; grid-template-columns: auto minmax(72px, 1fr) minmax(0, 232px); align-items: center; }
 .sources { display: grid; height: 264px; grid-template-rows: repeat(3, 1fr); }

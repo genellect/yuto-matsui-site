@@ -8,7 +8,7 @@ import {
   type ContactRequest
 } from "../../src/contact/schema.ts";
 
-// One of the two Pages Functions in this site (see public/_routes.json). It validates one
+// The only Pages Function in this site (see public/_routes.json). It validates one
 // message, records it in the inquiry history (D1, binding CONTACT_DB) and only then
 // reports success. The e-mail notification to the fixed, verified inbox follows, and
 // its outcome is written back to the same row, so a failed notification never loses

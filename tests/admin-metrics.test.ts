@@ -1,136 +1,19 @@
-import { afterEach, before, beforeEach, describe, test } from "node:test";
+import { afterEach, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { onRequest, type AdminEnv, type InquiryCounts } from "../functions/admin/api/metrics.ts";
-import { lastRecorded, rangeOf, sites, todayInTokyo, warningsFor, type AdminMetrics } from "../src/admin/metrics.ts";
+import { collect, type Report } from "../src/admin/collect.ts";
+import { GoogleError, runReports } from "../src/admin/google.ts";
+import { lastRecorded, rangeOf, sites, todayInTokyo, warningsFor, type AdminMetrics, type CountryScope } from "../src/admin/metrics.ts";
+import { answerFrom, type Visit } from "./support/fake-ga4.ts";
 
-// Google, Cloudflare Access and D1 are all stand-ins; keys are generated for each run.
-const TEAM = "owner-test.cloudflareaccess.com";
-const AUD = "a".repeat(64);
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const REPORTS_URL = "https://analyticsdata.googleapis.com/v1beta/properties/543532575:batchRunReports";
+// No test reaches Google: reports are answered from invented visits.
 const NOW = new Date("2027-01-20T03:00:00Z");
-const seconds = NOW.getTime() / 1000;
-const algorithm = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) };
-const b64 = (value: ArrayBuffer | string) => Buffer.from(value as string).toString("base64url");
-
-let access: CryptoKeyPair;
-let stranger: CryptoKeyPair;
-let serviceAccount = "";
-let env: AdminEnv;
-let batches: any[][] = [];
-let tokenRequests: string[] = [];
-let answer: (request: any) => unknown = () => ({});
-let reportsResponse: (() => Response) | undefined;
-let logs: string[] = [];
-const realFetch = globalThis.fetch;
-const realLog = console.log;
-
-const history = (accepted: number, queries: unknown[][] = []): InquiryCounts => ({
-  prepare: (query) => ({ bind: (...values) => ({ first: async () => { queries.push([query, ...values]); return { accepted }; } }) })
-});
-
-async function token(claims: Record<string, unknown> = {}, { signer = access, alg = "RS256", kid = "k1" } = {}) {
-  const unsigned = `${b64(JSON.stringify({ alg, kid }))}.${b64(JSON.stringify({ iss: `https://${TEAM}`, aud: [AUD], exp: seconds + 600, nbf: seconds - 10, email: "owner@example.test", ...claims }))}`;
-  return `${unsigned}.${b64(await crypto.subtle.sign(algorithm.name, signer.privateKey, Buffer.from(unsigned)))}`;
-}
-const get = (jwt?: string, query = "", method = "GET") => onRequest({
-  request: new Request(`https://yuto-matsui.com/admin/api/metrics${query}`, { method, headers: jwt ? { "Cf-Access-Jwt-Assertion": jwt } : {} }), env
-}, NOW);
-
-before(async () => {
-  [access, stranger] = await Promise.all([1, 2].map(() => crypto.subtle.generateKey(algorithm, true, ["sign", "verify"]))) as CryptoKeyPair[];
-  const pem = Buffer.from(await crypto.subtle.exportKey("pkcs8", stranger.privateKey)).toString("base64").replace(/(.{64})/g, "$1\n");
-  serviceAccount = JSON.stringify({ client_email: "reader@example.test", private_key: `-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----\n` });
-});
-beforeEach(async () => {
-  env = { ADMIN_ACCESS_TEAM_DOMAIN: TEAM, ADMIN_ACCESS_AUD: AUD, GA4_SERVICE_ACCOUNT: serviceAccount, CONTACT_DB: history(0) };
-  batches = []; tokenRequests = []; logs = []; reportsResponse = undefined; answer = () => ({});
-  console.log = (line: string) => { logs.push(line); };
-  const jwk = await crypto.subtle.exportKey("jwk", access.publicKey);
-  globalThis.fetch = async (input, init) => {
-    const url = String(input);
-    if (url === `https://${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [{ ...jwk, kid: "k1", use: "sig" }] });
-    if (url === TOKEN_URL) { tokenRequests.push(String(init!.body)); return Response.json({ access_token: "ga-token" }); }
-    if (url === REPORTS_URL) {
-      assert.equal((init!.headers as Record<string, string>).Authorization, "Bearer ga-token");
-      const { requests } = JSON.parse(String(init!.body));
-      batches.push(requests);
-      return reportsResponse?.() ?? Response.json({ reports: requests.map(answer) });
-    }
-    throw new Error(`Unexpected request: ${url}`);
-  };
-});
-afterEach(() => { globalThis.fetch = realFetch; console.log = realLog; });
-
-describe("who may read the numbers", () => {
-  const refused = async (jwt: string | undefined) => {
-    const response = await get(jwt);
-    assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { code: "signed_out" });
-    assert.equal(batches.length + tokenRequests.length, 0);
-  };
-  test("no token", () => refused(undefined));
-  test("not a token", () => refused("a.b.c"));
-  test("signed by someone else", async () => refused(await token({}, { signer: stranger })));
-  test("unknown key", async () => refused(await token({}, { kid: "k2" })));
-  test("unsigned algorithm", async () => refused(await token({}, { alg: "none" })));
-  test("another application", async () => refused(await token({ aud: ["b".repeat(64)] })));
-  test("another team", async () => refused(await token({ iss: "https://other.cloudflareaccess.com" })));
-  test("expired", async () => refused(await token({ exp: seconds - 1 })));
-  test("without an expiry", async () => refused(await token({ exp: undefined })));
-  test("not valid yet", async () => refused(await token({ nbf: seconds + 3600 })));
-  test("changed after signing", async () => {
-    const [header, , signature] = (await token()).split(".");
-    await refused(`${header}.${b64(JSON.stringify({ iss: `https://${TEAM}`, aud: [AUD], exp: seconds + 9999 }))}.${signature}`);
-  });
-  test("missing or malformed Access settings refuse everyone", async () => {
-    for (const change of [{ ADMIN_ACCESS_AUD: undefined }, { ADMIN_ACCESS_AUD: "" }, { ADMIN_ACCESS_TEAM_DOMAIN: undefined }, { ADMIN_ACCESS_TEAM_DOMAIN: "evil.example/x.cloudflareaccess.com" }]) {
-      env = { ...env, ADMIN_ACCESS_AUD: AUD, ADMIN_ACCESS_TEAM_DOMAIN: TEAM, ...change };
-      const response = await get(await token());
-      assert.equal(response.status, 503);
-      assert.deepEqual(await response.json(), { code: "access_configuration" });
-    }
-  });
-  test("only GET", async () => assert.equal((await get(await token(), "", "POST")).status, 405));
-});
-
-/** People as GA4 would hold them: who, where, what, when. Reports are answered from this list. */
-type Visit = { host: string; event: string; day: string; person: string; path?: string; link?: string; country?: string; region?: string };
-function answerFrom(visits: Visit[]) {
-  const field: Record<string, (visit: Visit) => string> = {
-    hostName: (visit) => visit.host, eventName: (visit) => visit.event, pagePath: (visit) => visit.path ?? "/", linkUrl: (visit) => visit.link ?? "",
-    country: (visit) => visit.country ?? "Japan", region: (visit) => visit.region ?? "(not set)", date: (visit) => visit.day.replaceAll("-", "")
-  };
-  const matches = (expression: any, visit: Visit): boolean => {
-    if (expression.andGroup) return expression.andGroup.expressions.every((item: any) => matches(item, visit));
-    if (expression.orGroup) return expression.orGroup.expressions.some((item: any) => matches(item, visit));
-    const { fieldName, inListFilter, stringFilter } = expression.filter;
-    const value = field[fieldName](visit);
-    return inListFilter ? inListFilter.values.includes(value) : value.startsWith(stringFilter.value);
-  };
-  return (request: any) => {
-    const rows = new Map<string, Set<string>>();
-    let events = 0;
-    for (const range of request.dateRanges) for (const visit of visits) {
-      if (visit.day < range.startDate || visit.day > range.endDate || !matches(request.dimensionFilter, visit)) continue;
-      events += 1;
-      const values = (request.dimensions ?? []).map(({ name }: { name: string }) => (field[name] ?? (() => "(not set)"))(visit));
-      const name = JSON.stringify(request.dateRanges.length > 1 ? [...values, range.name] : values);
-      rows.set(name, (rows.get(name) ?? new Set()).add(visit.person));
-    }
-    if (request.metrics[0].name === "eventCount") return events ? { rows: [{ metricValues: [{ value: String(events) }] }] } : {};
-    return { rows: [...rows].map(([name, persons]) => ({ dimensionValues: JSON.parse(name).map((value: string) => ({ value })), metricValues: [{ value: String(persons.size) }] })) };
-  };
-}
 
 describe("the numbers", () => {
-  const load = async (visits: Visit[], query = "") => {
-    answer = answerFrom(visits);
-    const response = await get(await token(), query);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("Cache-Control"), "private, no-store");
-    return await response.json() as AdminMetrics;
-  };
+  let asked: any[] = [];
+  const load = (visits: Visit[], country: CountryScope = "jp") => collect(async (requests) => {
+    asked = requests;
+    return requests.map(answerFrom(visits)) as Report[];
+  }, NOW, country);
   const app = { host: "cytellect.app" };
 
   test("one answer holds every period, each counting a person once", async () => {
@@ -183,14 +66,12 @@ describe("the numbers", () => {
     assert.equal(metrics.sites.compass.scroll.previous.d30, 0);
   });
 
-  test("Japan is the default; every country is one parameter away", async () => {
+  test("Japan only, or every country with countries in place of regions", async () => {
     const visits = [{ ...app, event: "page_view", person: "a", day: "2027-01-19", region: "Tokyo" }, { ...app, event: "page_view", person: "b", day: "2027-01-19", country: "United States", region: "Ohio" }];
-    for (const query of ["", "?country=us"]) {
-      const metrics = await load(visits, query);
-      assert.deepEqual([metrics.country, metrics.sites.cytellect.visitors.people.d1], ["jp", 1]);
-      assert.deepEqual(metrics.attributes.cytellect.region.d1, [{ value: "Tokyo", people: 1 }]);
-    }
-    const metrics = await load(visits, "?country=all");
+    const japan = await load(visits);
+    assert.deepEqual([japan.country, japan.sites.cytellect.visitors.people.d1], ["jp", 1]);
+    assert.deepEqual(japan.attributes.cytellect.region.d1, [{ value: "Tokyo", people: 1 }]);
+    const metrics = await load(visits, "all");
     assert.deepEqual([metrics.country, metrics.sites.cytellect.visitors.people.d1], ["all", 2]);
     assert.deepEqual(metrics.attributes.cytellect.region.d1, [{ value: "Japan", people: 1 }, { value: "United States", people: 1 }]);
   });
@@ -205,60 +86,53 @@ describe("the numbers", () => {
     assert.deepEqual(metrics.attributes.compass.region.all, []);
   });
 
-  test("the requests stay within what GA4 and Workers allow", async () => {
+  test("the reports stay within what GA4 allows in one request", async () => {
     await load([]);
-    assert(batches.every((batch) => batch.length <= 5));
-    assert(batches.length <= 12, `${batches.length} batches`);
-    assert(batches.flat().every((request) => request.dateRanges.length <= 4));
-  });
-
-  test("inquiries are counted, never read, from the first whole day of recording", async () => {
-    const queries: unknown[][] = [];
-    env.CONTACT_DB = history(2, queries);
-    const metrics = await load([{ host: "yuto-matsui.com", event: "contact_submit", person: "a", day: "2027-01-10", country: "France" }]);
-    assert.deepEqual(metrics.inquiries, { range: { start: "2026-12-27", end: "2027-01-19" }, accepted: 2, recorded: 1 });
-    assert.equal(queries.length, 1);
-    assert.match(String(queries[0][0]), /^SELECT COUNT\(\*\) AS accepted FROM inquiries WHERE disposition = 'accepted'/);
-    assert.deepEqual(queries[0].slice(1), ["2026-12-26T15:00:00.000Z", "2027-01-19T15:00:00.000Z"]);
-  });
-
-  test("an unreadable history leaves the other numbers", async () => {
-    env.CONTACT_DB = undefined;
-    assert.equal((await load([])).inquiries, null);
-  });
-
-  test("the Google key signs a read-only request that Google can verify", async () => {
-    await get(await token());
-    const assertion = new URLSearchParams(tokenRequests[0]).get("assertion")!;
-    const [header, claims, signature] = assertion.split(".");
-    assert(await crypto.subtle.verify(algorithm.name, stranger.publicKey, Buffer.from(signature, "base64url"), Buffer.from(`${header}.${claims}`)));
-    assert.deepEqual(JSON.parse(Buffer.from(claims, "base64url").toString()), {
-      iss: "reader@example.test", scope: "https://www.googleapis.com/auth/analytics.readonly", aud: TOKEN_URL, iat: seconds, exp: seconds + 600
-    });
+    assert(asked.length <= 60, `${asked.length} reports`);
+    assert(asked.every((request) => request.dateRanges.length <= 4));
   });
 });
 
-describe("failures name what to fix and reveal nothing", () => {
-  const google = (status: number, error: unknown) => () => Response.json({ error }, { status });
-  const cases: [string, string, () => void][] = [
-    ["no key", "ga4_configuration", () => { env.GA4_SERVICE_ACCOUNT = undefined; }],
-    ["a broken key", "ga4_configuration", () => { env.GA4_SERVICE_ACCOUNT = '{"client_email":"x","private_key":"nope"}'; }],
-    ["no permission on the property", "ga4_permission", () => { reportsResponse = google(403, { status: "PERMISSION_DENIED", message: "secret project 123" }); }],
-    ["the API is off", "ga4_disabled", () => { reportsResponse = google(403, { status: "PERMISSION_DENIED", details: [{ reason: "SERVICE_DISABLED" }] }); }],
-    ["the quota is used up", "ga4_busy", () => { reportsResponse = google(429, { status: "RESOURCE_EXHAUSTED" }); }],
-    ["a refused request", "ga4", () => { reportsResponse = google(400, { status: "INVALID_ARGUMENT" }); }],
-    ["an answer without reports", "ga4", () => { reportsResponse = () => Response.json({}); }],
-    ["an answer that is not JSON", "ga4", () => { reportsResponse = () => new Response("<html>"); }]
-  ];
-  for (const [name, code, arrange] of cases) test(name, async () => {
-    arrange();
-    const jwt = await token();
-    const response = await get(jwt);
-    assert(response.status >= 500);
-    assert.deepEqual(await response.json(), { code });
-    assert.equal(logs.length, 1);
-    assert.doesNotMatch(logs[0], /secret project|owner@example|reader@example|PRIVATE KEY|ga-token/);
-    assert(!logs[0].includes(jwt));
+describe("asking GA4", () => {
+  const realFetch = globalThis.fetch;
+  let sent: { url: string; authorization: string; requests: unknown[] }[] = [];
+  let running = 0;
+  let most = 0;
+  let respond: (requests: unknown[]) => Response = (requests) => Response.json({ reports: requests.map((request) => ({ request })) });
+  beforeEach(() => {
+    sent = []; running = 0; most = 0;
+    globalThis.fetch = async (input, init) => {
+      const { requests } = JSON.parse(String(init!.body)) as { requests: unknown[] };
+      sent.push({ url: String(input), authorization: (init!.headers as Record<string, string>).Authorization, requests });
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5 * (sent.length % 3)));
+      running -= 1;
+      return respond(requests);
+    };
+  });
+  afterEach(() => { globalThis.fetch = realFetch; respond = (requests) => Response.json({ reports: requests.map((request) => ({ request })) }); });
+
+  test("reads the existing property in batches of five, two at a time, and keeps the order", async () => {
+    const answers = await runReports("the-token", Array.from({ length: 23 }, (_, index) => index)) as unknown as { request: number }[];
+    assert.deepEqual(answers.map(({ request }) => request), Array.from({ length: 23 }, (_, index) => index));
+    assert.deepEqual(sent.map(({ requests }) => requests.length).sort(), [3, 5, 5, 5, 5]);
+    assert.equal(most, 2);
+    assert(sent.every(({ url, authorization }) => url === "https://analyticsdata.googleapis.com/v1beta/properties/543532575:batchRunReports" && authorization === "Bearer the-token"));
+  });
+
+  const refuse = (status: number, error: unknown = {}) => () => Response.json({ error }, { status });
+  for (const [name, code, answer] of [
+    ["an expired sign-in", "signed_out", refuse(401)],
+    ["an account that cannot view the property", "ga4_permission", refuse(403, { status: "PERMISSION_DENIED" })],
+    ["the API is off", "ga4_disabled", refuse(403, { details: [{ reason: "SERVICE_DISABLED" }] })],
+    ["the quota is used up", "ga4_busy", refuse(429)],
+    ["a refused request", "ga4", refuse(400)],
+    ["an answer without reports", "ga4", () => Response.json({})],
+    ["an answer that is not JSON", "ga4", () => new Response("<html>")],
+    ["no connection", "offline", () => { throw new TypeError("Failed to fetch"); }]
+  ] as [string, string, () => Response][]) test(`${name} is told apart`, async () => {
+    respond = answer;
+    await assert.rejects(runReports("the-token", [1]), (problem) => problem instanceof GoogleError && problem.code === code);
   });
 });
 
@@ -273,8 +147,8 @@ describe("dates and warnings", () => {
     assert.deepEqual(rangeOf("all", "2027-03-01", "2026-08-28"), { current: { start: "2026-08-28", end: "2027-02-28" }, previous: null });
   });
 
-  const metrics = (last: Partial<Record<string, string | null>>, inquiries: AdminMetrics["inquiries"] = null) => ({
-    today: "2027-01-20", firstDay: "2027-01-01", inquiries,
+  const metrics = (last: Partial<Record<string, string | null>>) => ({
+    today: "2027-01-20", firstDay: "2027-01-01",
     sites: Object.fromEntries(sites.map(({ id }) => {
       const day = id in last ? last[id] : "2027-01-19";
       return [id, { visitors: { daily: Array.from({ length: 19 }, (_, index) => (day && index < Number(day.slice(8)) ? 1 : 0)) } }];
@@ -286,11 +160,5 @@ describe("dates and warnings", () => {
     assert.deepEqual(ids(metrics({ portfolio: "2027-01-18", cytellect: "2027-01-14", compass: "2027-01-07" })), []);
     assert.deepEqual(ids(metrics({ portfolio: "2027-01-17", cytellect: "2027-01-13", compass: "2027-01-06" })), ["portfolio", "cytellect", "compass"]);
     assert.deepEqual(ids(metrics({ compass: null })), ["compass"]);
-  });
-  test("accepted inquiries that GA4 never saw are reported", () => {
-    const range = { start: "2026-12-27", end: "2027-01-19" };
-    assert.deepEqual(ids(metrics({}, { range, accepted: 2, recorded: 0 })), ["inquiries"]);
-    assert.deepEqual(ids(metrics({}, { range, accepted: 2, recorded: 1 })), []);
-    assert.deepEqual(ids(metrics({}, { range, accepted: 0, recorded: 0 })), []);
   });
 });

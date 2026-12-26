@@ -1,23 +1,52 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { sampleMetrics } from '../../src/admin/sample';
-import { sites, type AdminMetrics } from '../../src/admin/metrics';
+import { collect, type Report } from '../../src/admin/collect';
+import { periodIds, periods, sites, type AdminMetrics, type CountryScope } from '../../src/admin/metrics';
+import { inventedVisits } from '../support/admin-visits';
+import { answerFrom, type Visit } from '../support/fake-ga4';
 import { expect, test } from '../support/responsive-fixture';
 
-// The numbers come from the invented sample; no test reaches GA4 or Cloudflare Access.
-const sample = sampleMetrics(new Date());
-const endpoint = '**/admin/api/metrics?**';
+// Google's sign-in and GA4 are stand-ins answering from invented visits; nothing reaches Google.
+const reportsUrl = 'https://analyticsdata.googleapis.com/**';
+const visits = inventedVisits(new Date());
+const expected = (scope: CountryScope, from: Visit[] = visits) => collect(async requests => requests.map(answerFrom(from)) as Report[], new Date(), scope);
+const savedKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')).length);
 
-async function open(page: Page, answer: (url: URL) => { status?: number; body: unknown } = () => ({ body: sample })) {
-  const requests: string[] = [];
-  await page.route(endpoint, route => {
-    const url = new URL(route.request().url());
-    requests.push(url.search);
-    const { status = 200, body } = answer(url);
+/** Google's script, reduced to what the page uses. `answer` is what the pop-up ends with. */
+const signInScript = (answer: string) => `window.google = { accounts: { oauth2: {
+  initTokenClient(options) { return { requestAccessToken() { window.__asked = [options.client_id, options.scope]; setTimeout(() => { ${answer} }, 20); } }; },
+  hasGrantedAllScopes: (answer, scope) => (answer.scope || '').includes(scope),
+  revoke(token) { window.__revoked = token; }
+} } };`;
+const granted = "options.callback({ access_token: 'test-token', expires_in: 3599, scope: options.scope })";
+
+type Answer = (requests: unknown[]) => { status?: number; body: unknown };
+const from = (list: Visit[]): Answer => requests => ({ body: { reports: requests.map(answerFrom(list)) } });
+
+async function open(page: Page, { answer = from(visits), popup = granted }: { answer?: Answer; popup?: string } = {}) {
+  const ga4 = { answer, calls: 0 };
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: signInScript(popup) }));
+  // The build carries the real client ID, or none before it exists; the tests bring their own.
+  await page.route('**/admin/', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/clientId\\":\\"[^"\\]*\\"/, 'clientId\\":\\"test.apps.googleusercontent.com\\"') });
+  });
+  await page.route(reportsUrl, route => {
+    ga4.calls += 1;
+    expect(route.request().headers().authorization).toBe('Bearer test-token');
+    const { status = 200, body } = ga4.answer(route.request().postDataJSON().requests);
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await page.goto('/admin/');
-  return requests;
+  return ga4;
+}
+const main = (page: Page) => page.getByRole('main');
+const enter = (page: Page) => main(page).getByRole('button', { name: 'Googleでログイン' }).click();
+async function openSignedIn(page: Page, options?: Parameters<typeof open>[1]) {
+  const ga4 = await open(page, options);
+  await enter(page);
+  await expect.poll(() => savedKeys(page)).toBe(2);
+  return ga4;
 }
 
 const layouts = [
@@ -28,18 +57,19 @@ const layouts = [
 for (const { name, viewport } of layouts) {
   test(`${name}: every trigger shows its people, and the page adds no accessibility violation`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await open(page);
+    await openSignedIn(page);
+    const numbers = await expected('jp');
     await expect(page.getByRole('heading', { name: '計測中' })).toBeVisible();
     for (const site of sites) {
       const section = page.getByRole('region', { name: site.name, exact: true });
       for (const trigger of site.triggers) {
         const row = section.getByRole('table', { name: site.name }).getByRole('row').filter({ has: page.getByRole('rowheader', { name: trigger.label, exact: true }) });
-        await expect(row.getByText(`${sample.sites[site.id][trigger.id].people.d30}人`, { exact: true })).toBeVisible();
+        await expect(row.getByText(`${numbers.sites[site.id][trigger.id].people.d30}人`, { exact: true })).toBeVisible();
       }
     }
     await expect(page.getByText(/^20\d\d\/\d+\/\d+〜/)).toHaveCount(2); // the period and the one before
     const regions = page.getByRole('region', { name: 'yuto-matsui.com', exact: true }).getByRole('region', { name: '地域' });
-    await expect(regions.getByRole('listitem').first()).toHaveText(`東京${sample.attributes.portfolio.region.d30[0].people}人`);
+    await expect(regions.getByRole('listitem').first()).toHaveText(`東京${numbers.attributes.portfolio.region.d30[0].people}人`);
     for (const summary of await page.getByText('日別データ').all()) await summary.click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -49,44 +79,47 @@ for (const { name, viewport } of layouts) {
   });
 }
 
-test('the page itself is not measured, indexed, or shipped with the sample', async ({ page }) => {
-  const google: string[] = [];
-  page.on('request', request => { if (/google/.test(new URL(request.url()).hostname)) google.push(request.url()); });
-  await open(page, () => ({ status: 503, body: { code: 'access_configuration' } }));
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('Cloudflare Access');
+test('before signing in the page shows no numbers and asks GA4 for nothing; it is not measured or indexed', async ({ page }) => {
+  const tags: string[] = [];
+  page.on('request', request => { if (/googletagmanager|google-analytics/.test(new URL(request.url()).hostname)) tags.push(request.url()); });
+  const ga4 = await open(page);
+  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.getByText('見本データ')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'COMPASS' })).toHaveCount(0);
-  expect(google).toEqual([]);
+  expect(ga4.calls).toBe(0);
+  expect(tags).toEqual([]);
+  await enter(page);
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+  // Read-only access to Analytics is all that is asked for.
+  expect(await page.evaluate(() => (window as any).__asked)).toEqual(['test.apps.googleusercontent.com', 'https://www.googleapis.com/auth/analytics.readonly']);
 });
 
-test('every period is on the page at once, and switching asks the server for nothing', async ({ page }) => {
-  const world: AdminMetrics = structuredClone({ ...sample, country: 'all' as const });
-  world.sites.compass.visitors.people.d7 = 987;
-  const requests = await open(page, url => ({ body: url.searchParams.get('country') === 'all' ? world : sample }));
-  // Both scopes load without being asked for, Japan first.
-  await expect.poll(() => requests).toEqual(['?country=jp', '?country=all']);
+test('every period is on the page at once, and switching asks GA4 for nothing', async ({ page }) => {
+  const ga4 = await openSignedIn(page);
+  const [japan, world] = await Promise.all([expected('jp'), expected('all')]);
+  const calls = ga4.calls;
   const visitors = page.getByRole('group', { name: 'COMPASSの閲覧者' });
-  const { people } = sample.sites.compass.visitors;
-  await expect(visitors.getByRole('button')).toHaveText([`1日${people.d1}人`, `7日${people.d7}人`, `30日${people.d30}人`, `90日${people.d90}人`, `全期間${people.all}人`]);
+  const texts = (numbers: AdminMetrics) => periodIds.map(id => `${periods[id].label}${numbers.sites.compass.visitors.people[id]}人`);
+  await expect(visitors.getByRole('button')).toHaveText(texts(japan));
   const scrolled = page.getByRole('table', { name: 'COMPASS' }).getByRole('row').filter({ hasText: '90%スクロール' });
-  for (const [label, id] of [['1日', 'd1'], ['7日', 'd7'], ['90日', 'd90'], ['全期間', 'all']] as const) {
-    await page.getByRole('radio', { name: label, exact: true }).check();
-    await expect(scrolled).toContainText(`${sample.sites.compass.scroll.people[id]}人`);
-    await expect(visitors.locator('[aria-pressed="true"]')).toContainText(label);
+  for (const id of periodIds) {
+    await page.getByRole('radio', { name: periods[id].label, exact: true }).check();
+    await expect(scrolled).toContainText(`${japan.sites.compass.scroll.people[id]}人`);
+    await expect(visitors.locator('[aria-pressed="true"]')).toContainText(periods[id].label);
   }
   await visitors.getByRole('button', { name: /^7日/ }).click();
   await expect(page.getByRole('radio', { name: '7日', exact: true })).toBeChecked();
   await page.getByRole('radio', { name: '全世界' }).check();
-  await expect(visitors.getByRole('button', { name: /^7日/ })).toHaveText('7日987人');
-  expect(requests).toHaveLength(2);
+  expect(texts(world)).not.toEqual(texts(japan));
+  await expect(visitors.getByRole('button')).toHaveText(texts(world));
+  expect(ga4.calls).toBe(calls);
 });
 
 test('the period switch stays in reach at the end of the page', async ({ page }) => {
+  await openSignedIn(page);
   for (const { viewport } of layouts) {
     await page.setViewportSize(viewport);
-    await open(page);
-    await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
     await page.evaluate(() => scrollTo({ top: document.querySelector('#compass')!.getBoundingClientRect().bottom + scrollY - innerHeight, behavior: 'instant' }));
     await expect(page.getByRole('radio', { name: '全期間' })).toBeInViewport();
     await page.getByRole('radio', { name: '全期間' }).check();
@@ -94,40 +127,61 @@ test('the period switch stays in reach at the end of the page', async ({ page })
   }
 });
 
-test('the next visit opens with the last numbers and then refreshes them', async ({ page }) => {
-  await open(page);
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')).length)).toBe(2);
-  let answer = () => {};
-  const held = new Promise<void>(resolve => { answer = resolve; });
-  const fresh = structuredClone(sample);
-  fresh.sites.portfolio.visitors.people.d30 = 4321;
-  await page.unroute(endpoint);
-  await page.route(endpoint, async route => { await held; await route.fulfill({ contentType: 'application/json', body: JSON.stringify(fresh) }); });
-  await page.reload();
+test('the next visit opens with the last numbers, and refreshes them on request', async ({ page }) => {
+  const ga4 = await openSignedIn(page);
   const month = page.getByRole('group', { name: 'yuto-matsui.comの閲覧者' }).getByRole('button', { name: /^30日/ });
-  await expect(month).toHaveText(`30日${sample.sites.portfolio.visitors.people.d30}人`);
-  answer();
-  await expect(month).toHaveText('30日4321人');
+  const before = `30日${(await expected('jp')).sites.portfolio.visitors.people.d30}人`;
+  await expect(month).toHaveText(before);
+  // The tab was closed: the token is gone, the numbers are not.
+  await page.evaluate(() => sessionStorage.clear());
+  const more: Visit[] = [...visits, ...Array.from({ length: 50 }, (_, index) => ({ ...visits[0], day: visits[0].day, person: `new-${index}`, country: 'Japan' }))];
+  ga4.answer = from(more);
+  const calls = ga4.calls;
+  await page.reload();
+  await expect(month).toHaveText(before);
+  expect(ga4.calls).toBe(calls);
+  await main(page).getByRole('button', { name: '更新' }).click();
+  await expect(month).toHaveText(`30日${(await expected('jp', more)).sites.portfolio.visitors.people.d30}人`);
+  // Within the hour a reload refreshes by itself.
+  const again = ga4.calls;
+  await page.reload();
+  await expect.poll(() => ga4.calls).toBeGreaterThan(again);
 });
 
-test('silent records and an expired sign-in say what to do, and signing out leaves no numbers behind', async ({ page }) => {
-  const silent: AdminMetrics = structuredClone(sample);
-  silent.sites.compass.visitors.daily = silent.sites.compass.visitors.daily.map(() => 0);
-  silent.inquiries = { ...silent.inquiries!, accepted: 2, recorded: 0 };
-  let signedOut = false;
-  await open(page, () => (signedOut ? { status: 403, body: { code: 'signed_out' } } : { body: silent }));
+test('a site without records is reported', async ({ page }) => {
+  await openSignedIn(page, { answer: from(visits.filter(({ host }) => host !== 'compass-official.pages.dev')) });
   await expect(page.getByRole('heading', { name: '要確認' })).toBeVisible();
-  const health = page.getByRole('region', { name: 'Analytics', exact: true });
-  await expect(health).toContainText('COMPASS　記録なし');
-  await expect(health).toContainText('問い合わせ　受付2件 / GA4 0件');
-  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')).length)).toBe(2);
-  signedOut = true;
+  await expect(page.getByRole('region', { name: 'Analytics', exact: true })).toContainText('COMPASS　記録なし');
+});
+
+test('an account without access to the property keeps no numbers; signing out removes them too', async ({ page }) => {
+  const ga4 = await openSignedIn(page);
+  ga4.answer = () => ({ status: 403, body: { error: { status: 'PERMISSION_DENIED' } } });
   await page.reload();
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('ログインの期限切れ');
-  await expect(page.getByRole('button', { name: '再ログイン' })).toBeVisible();
+  await expect(main(page).getByRole('alert')).toContainText('GA4の閲覧権限なし');
   await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')))).toEqual([]);
+  expect(await savedKeys(page)).toBe(0);
+
+  ga4.answer = from(visits);
+  await enter(page);
+  await expect.poll(() => savedKeys(page)).toBe(2);
+  await main(page).getByRole('button', { name: 'ログアウト' }).click();
+  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
+  expect(await savedKeys(page)).toBe(0);
+  expect(await page.evaluate(() => [(window as any).__revoked, sessionStorage.length])).toEqual(['test-token', 0]);
+});
+
+for (const [name, popup, text] of [
+  ['closed', "options.error_callback({ type: 'popup_closed' })", 'ログインの中止'],
+  ['blocked', "options.error_callback({ type: 'popup_failed_to_open' })", 'ポップアップのブロック'],
+  ['finished without the permission', "options.callback({ access_token: 'test-token', expires_in: 3599, scope: '' })", 'GA4の閲覧権限なし'],
+] as const) test(`a sign-in window that was ${name} can be tried again`, async ({ page }) => {
+  const ga4 = await open(page, { popup });
+  await enter(page);
+  await expect(main(page).getByRole('alert')).toContainText(text);
+  await expect(main(page).getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
+  expect(ga4.calls).toBe(0);
 });
 
 test('every outside link of the portfolio is counted by one of its triggers', async ({ page }) => {

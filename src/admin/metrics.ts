@@ -1,7 +1,5 @@
-// Shared by the admin page and functions/admin/api/metrics.ts. Keep this file free of
-// browser and Workers APIs.
+// What the admin page counts and how its days are cut. Free of browser APIs.
 
-export const ADMIN_METRICS_ENDPOINT = "/admin/api/metrics";
 /** GA4 property "Yuto Matsui Web", which the three sites share. Not a secret. */
 export const GA4_PROPERTY_ID = "543532575";
 /** Owner, automation and missing events were corrected in production on this day. */
@@ -133,10 +131,7 @@ export type AdminMetrics = {
   thresholded: boolean;
   sites: Record<Site["id"], Record<string, TriggerMetrics>>;
   attributes: Record<Site["id"], Record<Attribute, Record<Period, AttributeRows>>>;
-  /** Accepted inquiries in the history against GA4's count; null when the history was unreadable. */
-  inquiries: { range: DateRange | null; accepted: number; recorded: number } | null;
 };
-export type AdminMetricsError = "signed_out" | "access_configuration" | "ga4_configuration" | "ga4_permission" | "ga4_disabled" | "ga4_busy" | "ga4";
 
 // Calendar days are "YYYY-MM-DD" strings, compared as text.
 const DAY_MS = 86_400_000;
@@ -178,13 +173,6 @@ export function warningsFor(metrics: AdminMetrics): Warning[] {
       text: last
         ? `${site.name}　${shortDay(last)}から記録なし（${daysBetween(last, metrics.today)}日）`
         : `${site.name}　記録なし`
-    });
-  }
-  const { inquiries } = metrics;
-  if (inquiries && inquiries.accepted > 0 && inquiries.recorded === 0) {
-    warnings.push({
-      id: "inquiries",
-      text: `問い合わせ　受付${inquiries.accepted}件 / GA4 0件（${shortDay(inquiries.range!.start)}〜${shortDay(inquiries.range!.end)}）`
     });
   }
   return warnings;

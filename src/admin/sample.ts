@@ -33,7 +33,6 @@ export function sampleMetrics(now: Date): AdminMetrics {
     today, country: "jp", firstDay, thresholded: false,
     sites: Object.fromEntries(sites.map((site) => [site.id, Object.fromEntries([visitors, ...site.triggers].map(({ id, since }) => [id, metrics(perMonth[`${site.id} ${id}`], since)]))])) as AdminMetrics["sites"],
     attributes: Object.fromEntries(sites.map(({ id }) => [id, Object.fromEntries((Object.keys(attributes) as Attribute[]).map((attribute) => [attribute, each((period) => shares[attribute]
-      .map(([value, share]) => ({ value, people: Math.round(people(perMonth[`${id} ${visitors.id}`], period) * share) })).filter((row) => row.people > 0))]))])) as AdminMetrics["attributes"],
-    inquiries: { range: { start: addDays(today, -30), end: addDays(today, -1) }, accepted: 2, recorded: 2 }
+      .map(([value, share]) => ({ value, people: Math.round(people(perMonth[`${id} ${visitors.id}`], period) * share) })).filter((row) => row.people > 0))]))])) as AdminMetrics["attributes"]
   };
 }

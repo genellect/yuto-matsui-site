@@ -2,24 +2,25 @@
 
 `https://yuto-matsui.com/admin/` で、yuto-matsui.com、Cytellect、COMPASSの計測を、GA4を開かずに見る画面。2026-12-26、オーナーの指示により追加した。
 
-数字の元は、3サイトがいま使っているGA4（測定ID `G-EHKJ8B8N0Y`、プロパティID `543532575`）そのもの。GA4のアカウント、プロパティ、タグは新しく作らない。4節のサービスアカウントは、サーバーがこのGA4を読むための鍵で、GA4のアカウントではない。
+数字の元は、3サイトがいま使っているGA4（測定ID `G-EHKJ8B8N0Y`、プロパティID `543532575`）そのもの。GA4のアカウント、プロパティ、タグは新しく作らない。読むときも、このGA4を見られる既存のGoogleアカウントでログインする。
 
 ## 1. 構成
 
 ```text
-ブラウザー → Cloudflare Access（本人だけ）→ /admin/（静的なHTML。数字は含まない）
-           → GET /admin/api/metrics（Pages Function）
-               1. Accessの署名を検証する ──失敗──▶ 403。数字は返さない
-               2. サービスアカウントの鍵で、GA4の閲覧tokenを得る
-               3. GA4 Data APIで、5つの期間の人数と属性、日別の人数をまとめて集計する
-               4. D1（CONTACT_DB）から、受け付けた問い合わせの件数だけを数える
+/admin/（静的なHTML。数字は含まない）
+  1. 「Googleでログイン」→ Googleのログイン画面 ──▶ 1時間だけ有効な、閲覧専用のtoken
+  2. ブラウザー → GA4 Data API（ログインした人の権限で読む）
+  3. 5つの期間の人数と属性、日別の人数をまとめて集計して表示する
 ```
 
-- **署名の検証**：Accessは `yuto-matsui.com` にだけ効き、`*.pages.dev` には効かない。このため、Functionが `Cf-Access-Jwt-Assertion` の署名・発行元・対象・期限を毎回確かめる。設定がないときは、誰にも数字を返さない。
-- **切り替え**：1回の応答に、1日・7日・30日・90日・全期間をすべて含める。期間の切り替えに通信はしない。「国内」のあとに「全世界」も続けて読んでおく。
-- **保存**：サーバーには保存しない。開いたブラウザーのlocalStorage（`admin-metrics-2-jp`・`-all`）に前回の応答を残し、次に開いたときは、それを先に出してから更新する。ログインが切れたら消す。個人の情報は含まない。
-- **計測しない**：管理画面ではGA4を動かさない。
-- **Preview**：GA4につながらないので、見本の数字を「見本」と表示して出す。本番のbuildには見本を含めない。
+- **誰が見られるか**：GA4がこのプロパティの閲覧を許しているGoogleアカウントだけ。ページのURLは誰でも開けるが、数字はGA4から、権限のある人にしか返らない。
+- **秘密の値がない**：サーバー、鍵、Pagesの環境変数を使わない。`src/site.ts` のOAuthクライアントIDは公開してよい値で、Googleは `https://yuto-matsui.com` からの利用だけを受け付ける。
+- **求める権限**：`analytics.readonly`（GA4の閲覧）だけ。
+- **tokenの置き場所**：開いているタブ（sessionStorage）だけ。1時間で切れる。タブを閉じると消える。
+- **切り替え**：1回の読み込みで、1日・7日・30日・90日・全期間をすべて集計する。期間の切り替えに通信はしない。「国内」のあとに「全世界」も続けて読んでおく。
+- **保存**：開いたブラウザーのlocalStorage（`admin-metrics-3-jp`・`-all`）に前回の数字を残し、次に開いたときはログインなしで先に出す。「更新」を押すとログインして読み直す。「ログアウト」を押したとき、または閲覧権限のないアカウントだったときは消す。個人の情報は含まない。
+- **計測しない**：管理画面ではGA4のタグを動かさない。
+- **Preview**：Googleのログインが本番のアドレスしか受け付けないので、見本の数字を「見本データ」と表示して出す。本番のbuildには見本を含めない。
 
 ## 2. 数字の決め方
 
@@ -41,64 +42,45 @@
 ## 3. 記録が途絶えたことの知らせ
 
 - 国内の閲覧が、yuto-matsui.comで3日、Cytellectで7日、COMPASSで14日なければ知らせる。2026-11-28〜12-25で最も長かった空白（0日、2日、7日）を上回る日数にしている。
-- yuto-matsui.comの問い合わせは、D1の受付件数とGA4の件数を並べて出す。受付があるのにGA4が0件なら知らせる。計測から外したブラウザーや、広告ブロックを使う人からの送信でも起こる。
-- ほかの項目は件数が少なく、「止まった」と「誰も押していない」を区別できない。最後の記録の日付を見て判断する。
+- ほかの項目は件数が少なく、「止まった」と「誰も押していない」を区別できない。最終記録の日付を見て判断する。問い合わせの受付件数は [D1の履歴](../contact/inquiry-history.md) で確かめる。
 
-## 4. 設定の手順
+## 4. 設定の手順（最初の1回だけ）
 
-値はrepo、PR、chatに書かない。Pagesの環境変数は**ダッシュボードで**加える。APIで変えると、送らなかったsecretが消える事例がある（[問い合わせ履歴](../contact/inquiry-history.md) の6節）。
+[Google Cloud](https://console.cloud.google.com/) で行う。費用はかからない。GA4を見ているGoogleアカウントで開く。
 
-### 手順1　GA4を読むためのサービスアカウント（Google Cloud）
+1. **プロジェクトを作る**：名前は `yuto-matsui-site` など。COMPASSの登録で使っているプロジェクトは使わない。同意画面の設定がプロジェクトで1つしかなく、そちらに影響するため。
+2. **APIを有効にする**：「APIとサービス」→「ライブラリ」で `Google Analytics Data API` を探し、「有効にする」。
+3. **ログイン画面を作る**：「Google Auth Platform」（または「OAuth同意画面」）で次のように入れる。
+   - アプリ名は `yuto-matsui.com Analytics` など。メールアドレスは自分のもの。
+   - 対象は「外部」。公開ステータスは「テスト中」のままにし、「テストユーザー」に自分のメールアドレスを加える。
+   - 「データアクセス」で、スコープ `https://www.googleapis.com/auth/analytics.readonly` を加える。
+4. **クライアントIDを作る**：「クライアント」→「クライアントを作成」。種類は「ウェブ アプリケーション」。「承認済みのJavaScript生成元」に `https://yuto-matsui.com` だけを入れる。リダイレクトURIは空のまま。
+5. **クライアントIDを登録する**：`….apps.googleusercontent.com` で終わる値を、`src/site.ts` の `ADMIN_GOOGLE_CLIENT_ID` に入れて公開する。公開してよい値なので、chatやPRに書いてよい。一緒に表示されるクライアント シークレットは使わない。どこにも貼らない。
 
-1. [Google Cloud](https://console.cloud.google.com/) で、いまあるプロジェクトを1つ選び（なければ作り）、「Google Analytics Data API」を有効にする。
-2. 「IAMと管理」→「サービスアカウント」で、アカウントを1つ作る。Google Cloud側のロールは付けない。
-3. 作ったアカウントの「キー」→「新しい鍵を作成」→「JSON」。ファイルが1つ保存される。
-4. GA4の「管理」→「プロパティのアクセス管理」で、そのサービスアカウントのメールアドレスを**閲覧者**として加える。
+初めてログインするとき、「このアプリはGoogleで確認されていません」と出る。自分で作ったアプリで、使うのも自分だけなので、そのまま進んでよい。「テスト中」のあいだは、同じ画面がときどきまた出る。
 
-### 手順2　本人だけが開けるようにする（Cloudflare Access）
+### 確かめること
 
-1. Cloudflareの「Zero Trust」を開く。初めてなら、チーム名を決めて無料プランを選ぶ。
-2. 「Access」→「Applications」で、「Self-hosted」のアプリケーションを作る。ドメインは `yuto-matsui.com`、パスは `admin`。
-3. ポリシーを1つ付ける。Actionは「Allow」、条件は「Emails」で、自分のメールアドレスだけを入れる。
-4. 作ったアプリケーションの **Application Audience (AUD) Tag** を控える。
-
-パスを空にすると、公開サイト全体にログインが必要になる。必ず `admin` を入れる。
-
-### 手順3　Pagesに登録する
-
-Pages `yuto-matsui-site` →「Settings」→「Variables and Secrets」の **Production** に、次の3つを加える。Previewには加えない。
-
-| 名前 | 種類 | 値 |
-|---|---|---|
-| `ADMIN_ACCESS_TEAM_DOMAIN` | Text | `<チーム名>.cloudflareaccess.com` |
-| `ADMIN_ACCESS_AUD` | Text | 手順2のAUD Tag（64文字） |
-| `GA4_SERVICE_ACCOUNT` | Secret | 手順1のJSONファイルの中身すべて |
-
-加えたあと、最新のProductionのdeploymentを「Retry deployment」で作り直すと有効になる。登録が済んだら、手元のJSONファイルは削除する。
-
-### 手順4　確かめる
-
-1. ログインしていないブラウザーで `https://yuto-matsui.com/admin/` を開き、Cloudflareのログイン画面が出る。`https://yuto-matsui.com/` は、ログインなしで開ける。
-2. 自分のメールアドレスでログインし、3サイトの数字が出る。
-3. `https://yuto-matsui-site.pages.dev/admin/api/metrics` を開くと、`{"code":"signed_out"}` が返る。
+1. ログインしていないブラウザーで開くと、「未ログイン」とだけ出て、数字は出ない。
+2. ログインすると3サイトの数字が出る。GA4の画面の同じ期間の「総ユーザー数」と大きく違わない。
+3. GA4の権限がないGoogleアカウントでは、数字が出ない。
 
 ## 5. うまく出ないとき
 
-画面の表示と、`/admin/api/metrics` の応答の `code`、直し方の対応。
+| 画面 | 原因と直し方 |
+|---|---|
+| Google クライアントID 未設定 | `ADMIN_GOOGLE_CLIENT_ID` が空（手順5） |
+| ポップアップのブロック | ブラウザーの設定で、yuto-matsui.comのポップアップを許す |
+| ログインの中止 | ログイン画面を閉じた、またはGoogleが断った。テストユーザーに入っているか確かめる（手順3） |
+| ログインの期限切れ | もう一度ログインする |
+| GA4の閲覧権限なし | GA4を見られるアカウントでログインし、GA4の閲覧の許可にチェックを入れる |
+| Google Analytics Data API が無効 | 有効にする（手順2） |
+| GA4の利用上限 | 1時間ほど待つ |
+| GA4の取得エラー | 時間をおいて更新する。続くときは、ブラウザーの開発者ツールで `batchRunReports` の応答を見る |
+| 接続エラー | 通信を確かめる。広告ブロックが `accounts.google.com` を止めていないか確かめる |
 
-| 画面 | `code` | 直し方 |
-|---|---|---|
-| ログインの期限切れ | `signed_out` | 再ログインする |
-| Cloudflare Access 未設定 | `access_configuration` | `ADMIN_ACCESS_TEAM_DOMAIN` と `ADMIN_ACCESS_AUD` を確かめる（手順2・3） |
-| GA4の鍵が未登録、または無効 | `ga4_configuration` | `GA4_SERVICE_ACCOUNT` に、JSONファイルの中身がすべて入っているか確かめる（手順1・3） |
-| Google Analytics Data API が無効 | `ga4_disabled` | Google Cloudで有効にする（手順1） |
-| GA4の閲覧権限なし | `ga4_permission` | サービスアカウントをGA4の閲覧者に加える（手順1） |
-| GA4の利用上限 | `ga4_busy` | 1時間ほど待つ |
-| GA4の取得エラー | `ga4` | Functionのlog（`event: admin_metrics`）の `detail` を見る |
-| 接続エラー | なし | 通信を確かめて再読み込みする |
-
-logには、token、鍵、メールアドレスを出さない。
+ログイン画面に `origin_mismatch` と出るときは、手順4の生成元が `https://yuto-matsui.com` になっているか確かめる。
 
 ## 6. 切り戻し
 
-このPRをrevertすると、管理画面とFunctionがなくなる。計測と問い合わせの受付には影響しない。Accessのアプリケーション、Pagesの3つの値、サービスアカウントは残っていても公開サイトに影響しないが、使わないなら、鍵から順に削除する。
+管理画面のPRをrevertすると、画面がなくなる。計測と問い合わせの受付には影響しない。Google Cloudのプロジェクトは、使わないなら削除する。
