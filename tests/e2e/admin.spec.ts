@@ -29,7 +29,7 @@ for (const { name, viewport } of layouts) {
   test(`${name}: every trigger shows its people, and the page adds no accessibility violation`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await open(page);
-    await expect(page.getByRole('heading', { name: '3サイトとも記録は届いています' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '計測中' })).toBeVisible();
     for (const site of sites) {
       const section = page.getByRole('region', { name: site.name, exact: true });
       for (const trigger of site.triggers) {
@@ -37,7 +37,7 @@ for (const { name, viewport } of layouts) {
         await expect(row.getByText(`${sample.sites[site.id][trigger.id].people}人`, { exact: true })).toBeVisible();
       }
     }
-    for (const summary of await page.getByText('週ごとの人数を表で見る').all()) await summary.click();
+    for (const summary of await page.getByText('週別データ').all()) await summary.click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     // The shared header's wordmark is the one known entry; see accessibility.spec.ts.
@@ -52,7 +52,7 @@ test('the page itself is not measured, indexed, or shipped with the sample', asy
   await open(page, () => ({ status: 503, body: { code: 'access_configuration' } }));
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Cloudflare Access');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
-  await expect(page.getByText('これは見本の数字です')).toHaveCount(0);
+  await expect(page.getByText('見本データ')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'COMPASS' })).toHaveCount(0);
   expect(google).toEqual([]);
 });
@@ -62,7 +62,7 @@ test('period and country reload the numbers once each and are remembered', async
   await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
   await page.getByRole('radio', { name: '90日' }).check();
   await expect.poll(() => requests.length).toBe(2);
-  await page.getByRole('radio', { name: 'すべての国' }).check();
+  await page.getByRole('radio', { name: '全世界' }).check();
   await expect.poll(() => requests.length).toBe(3);
   await page.getByRole('radio', { name: '国内' }).check();
   await page.getByRole('radio', { name: '28日' }).check();
@@ -76,14 +76,14 @@ test('silent records and an expired sign-in say what to do', async ({ page }) =>
   silent.inquiries = { ...silent.inquiries!, accepted: 2, recorded: 0 };
   let signedOut = false;
   await open(page, () => (signedOut ? { status: 403, body: { code: 'signed_out' } } : { body: silent }));
-  await expect(page.getByRole('heading', { name: '記録を確認してください' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '要確認' })).toBeVisible();
   const health = page.getByRole('region', { name: 'Analytics', exact: true });
-  await expect(health).toContainText('COMPASSの閲覧が、90日間記録されていません');
-  await expect(health).toContainText('問い合わせを2件受け付けていますが、GA4の記録は0件です');
+  await expect(health).toContainText('COMPASS　90日以上 記録なし');
+  await expect(health).toContainText('問い合わせ　受付2件 / GA4 0件');
   signedOut = true;
   await page.getByRole('radio', { name: '90日' }).check();
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('ログインの期限が切れています');
-  await expect(page.getByRole('button', { name: '読み込み直す' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('ログインの期限切れ');
+  await expect(page.getByRole('button', { name: '再ログイン' })).toBeVisible();
 });
 
 test('every outside link of the portfolio is counted by one of its triggers', async ({ page }) => {

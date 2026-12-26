@@ -20,15 +20,17 @@ import {
 } from "./metrics";
 import ui from "./admin.module.css";
 
+// Copy on this page is labels and values, read by one person who knows what they mean.
+// Explanations belong in docs/admin/metrics.md, which lists these errors with their fixes.
 const errors: Record<AdminMetricsError | "offline", string> = {
-  signed_out: "ログインの期限が切れています。ページを読み込み直してログインしてください。",
-  access_configuration: "Cloudflare Accessの設定が登録されていません。docs/admin/metrics.md の手順2と3を確認してください。",
-  ga4_configuration: "GA4の鍵が登録されていないか、無効です。docs/admin/metrics.md の手順1と3を確認してください。",
-  ga4_permission: "GA4の閲覧権限がありません。サービスアカウントをGA4の「閲覧者」に追加してください。",
-  ga4_disabled: "Google Analytics Data APIが有効になっていません。Google Cloudで有効にしてください。",
-  ga4_busy: "GA4への問い合わせが混み合っています。1分ほど待って、読み込み直してください。",
-  ga4: "GA4から数字を取得できませんでした。時間をおいて、読み込み直してください。",
-  offline: "サーバーに接続できませんでした。通信を確かめて、読み込み直してください。"
+  signed_out: "ログインの期限切れ",
+  access_configuration: "Cloudflare Access 未設定",
+  ga4_configuration: "GA4の鍵が未登録、または無効",
+  ga4_permission: "GA4の閲覧権限なし",
+  ga4_disabled: "Google Analytics Data API が無効",
+  ga4_busy: "GA4の利用上限",
+  ga4: "GA4の取得エラー",
+  offline: "接続エラー"
 };
 
 const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
@@ -41,7 +43,7 @@ const LEAST_CHART_HEIGHT = 5;
 /** People per week as bars on one baseline. The table under each site carries the same values. */
 function Weeks({ metrics, weekStarts }: { metrics: TriggerMetrics; weekStarts: string[] }) {
   const [shown, setShown] = useState<number | null>(null);
-  if (metrics.weeks.every((value) => value === null)) return <span className={ui.muted}>{shortDay(MEASUREMENT_FIXED_ON)}から計測</span>;
+  if (metrics.weeks.every((value) => value === null)) return <span className={ui.muted}>{shortDay(MEASUREMENT_FIXED_ON)}〜</span>;
   const highest = Math.max(LEAST_CHART_HEIGHT, ...metrics.weeks.map((value) => value ?? 0));
   return (
     <div className={ui.weeks} aria-hidden="true" onPointerLeave={() => setShown(null)}>
@@ -68,12 +70,12 @@ function Weeks({ metrics, weekStarts }: { metrics: TriggerMetrics; weekStarts: s
 }
 
 function Change({ metrics }: { metrics: TriggerMetrics }) {
-  return metrics.previousPeople === null ? <span className={ui.muted}>比較なし</span> : <>{signed(metrics.people - metrics.previousPeople)}</>;
+  return metrics.previousPeople === null ? <span className={ui.muted}>–</span> : <>{signed(metrics.people - metrics.previousPeople)}</>;
 }
 
-function LastRecord({ metrics, trigger }: { metrics: TriggerMetrics; trigger: Trigger }) {
+function LastRecord({ metrics }: { metrics: TriggerMetrics }) {
   if (metrics.lastRecorded) return <>{shortDay(metrics.lastRecorded)}</>;
-  return <span className={ui.muted}>{trigger.since ? "まだなし" : "90日間なし"}</span>;
+  return <span className={ui.muted}>なし</span>;
 }
 
 function Outlet() {
@@ -126,8 +128,8 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
         <a className={ui.outlet} href={site.origin} target="_blank" rel="noopener noreferrer" aria-label={`${site.name}を開く`}><Outlet /></a>
         <dl className={ui.visitors}>
           <div><dt>閲覧者</dt><dd><strong>{total.people}</strong>人</dd></div>
-          <div><dt>前の期間との差</dt><dd><Change metrics={total} /></dd></div>
-          <div><dt>最後の記録</dt><dd><LastRecord metrics={total} trigger={visitors} /></dd></div>
+          <div><dt>前期比</dt><dd><Change metrics={total} /></dd></div>
+          <div><dt>最終記録</dt><dd><LastRecord metrics={total} /></dd></div>
         </dl>
         <Weeks metrics={total} weekStarts={metrics.weekStarts} />
       </header>
@@ -136,13 +138,13 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
       <table className={ui.triggers} role="table" aria-labelledby={heading}>
         <thead role="rowgroup">
           <tr role="row">
-            <th role="columnheader" scope="col">段階</th>
-            <th role="columnheader" scope="col">操作</th>
+            <th role="columnheader" scope="col"><span className={ui.srOnly}>段階</span></th>
+            <th role="columnheader" scope="col"><span className={ui.srOnly}>項目</span></th>
             <th role="columnheader" scope="col">人数</th>
-            <th role="columnheader" scope="col">閲覧者に占める割合</th>
-            <th role="columnheader" scope="col">前の期間との差</th>
-            <th role="columnheader" scope="col">12週の推移</th>
-            <th role="columnheader" scope="col">最後の記録</th>
+            <th role="columnheader" scope="col">閲覧者比</th>
+            <th role="columnheader" scope="col">前期比</th>
+            <th role="columnheader" scope="col">週別</th>
+            <th role="columnheader" scope="col">最終記録</th>
           </tr>
         </thead>
         {byStage.map(({ stage, triggers }) => (
@@ -154,10 +156,10 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
                   <td role="cell" className={ui.stage}><span className={index > 0 ? ui.srOnly : undefined}>{stages[stage]}</span></td>
                   <th role="rowheader" scope="row">{trigger.label}</th>
                   <td role="cell" className={ui.people}><strong>{value.people}</strong>人</td>
-                  <td role="cell" data-label="閲覧者の" className={ui.fact}>{total.people ? `${Math.round((value.people / total.people) * 100)}%` : "–"}</td>
-                  <td role="cell" data-label="差" className={ui.fact}><Change metrics={value} /></td>
+                  <td role="cell" data-label="閲覧者比" className={ui.fact}>{total.people ? `${Math.round((value.people / total.people) * 100)}%` : "–"}</td>
+                  <td role="cell" data-label="前期比" className={ui.fact}><Change metrics={value} /></td>
                   <td role="cell" className={ui.trend}><Weeks metrics={value} weekStarts={metrics.weekStarts} /></td>
-                  <td role="cell" data-label="最後" className={ui.fact}><LastRecord metrics={value} trigger={trigger} /></td>
+                  <td role="cell" data-label="最終" className={ui.fact}><LastRecord metrics={value} /></td>
                 </tr>
               );
             })}
@@ -166,8 +168,8 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
       </table>
 
       <details className={ui.weekly}>
-        <summary>週ごとの人数を表で見る</summary>
-        <div className={ui.weeklyScroll} tabIndex={0} role="region" aria-label={`${site.name}の週ごとの人数`}>
+        <summary>週別データ</summary>
+        <div className={ui.weeklyScroll} tabIndex={0} role="region" aria-label={`${site.name}の週別データ`}>
           <table>
             <thead><tr><th scope="col">週</th>{[visitors, ...site.triggers].map(({ id, label }) => <th key={id} scope="col">{label}</th>)}</tr></thead>
             <tbody>
@@ -191,7 +193,7 @@ function Choice<Value extends string | number>({ legend, name, options, value, o
 }) {
   return (
     <fieldset className={ui.choice}>
-      <legend>{legend}</legend>
+      <legend className={ui.srOnly}>{legend}</legend>
       <div>
         {options.map(([option, label]) => (
           <label key={option} data-checked={option === value}>
@@ -244,20 +246,21 @@ export function AdminMetricsPage({ sample }: { sample?: AdminMetrics }) {
   const warnings = shown ? warningsFor(shown) : [];
   const silent = new Set(warnings.map(({ id }) => id));
   const mixed = shown && shown.previous.start <= MEASUREMENT_FIXED_ON;
-  const outcome = error ? "数字を表示できません" : !shown ? "GA4から読み込んでいます…" : warnings.length ? "記録を確認してください" : <>3サイトとも<wbr />記録は届いています</>;
+  const outcome = error ? errors[error] : !shown ? "読み込み中" : warnings.length ? "要確認" : "計測中";
   return (
     <main id="main" className={ui.page}>
       <section className={ui.hero} aria-labelledby="admin-title">
         <div className={ui.shell}>
           <div className={ui.intro}>
-            <p className={ui.kicker}>アクセス計測</p>
             <h1 id="admin-title">Analytics</h1>
             <p className={ui.period}>
-              {shown ? <>{shortDay(shown.current.start)}〜{shortDay(shown.current.end)}の人数。<wbr />差は{shortDay(shown.previous.start)}〜{shortDay(shown.previous.end)}との比較です。</> : null}
+              {shown ? <>{shortDay(shown.current.start)}〜{shortDay(shown.current.end)}　<wbr /><span>前期 {shortDay(shown.previous.start)}〜{shortDay(shown.previous.end)}</span></> : null}
             </p>
+            {mixed ? <p className={ui.note}>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
+            {shown?.thresholded ? <p className={ui.note}>GA4が一部の人数を非表示</p> : null}
             <div className={ui.controls}>
               <Choice legend="期間" name="days" options={[[28, "28日"], [90, "90日"]] as const} value={days} onChange={setDays} />
-              <Choice legend="対象" name="country" options={[["jp", "国内"], ["all", "すべての国"]] as const} value={country} onChange={setCountry} />
+              <Choice legend="対象" name="country" options={[["jp", "国内"], ["all", "全世界"]] as const} value={country} onChange={setCountry} />
             </div>
           </div>
 
@@ -277,51 +280,34 @@ export function AdminMetricsPage({ sample }: { sample?: AdminMetrics }) {
             </ul>
             <Threads key={shown ? "arrived" : "waiting"} silent={silent} arrived={Boolean(shown)} />
             <div className={ui.outcome} data-tone={error || warnings.length ? "attention" : undefined}>
-              <div role="status"><h2>{loading && shown ? "GA4から読み込んでいます…" : outcome}</h2></div>
-              {error ? (
-                <div role="alert">
-                  <p>{errors[error]}</p>
-                  <button type="button" onClick={() => window.location.reload()}>読み込み直す</button>
-                </div>
-              ) : null}
+              <div role={error ? "alert" : "status"}><h2>{loading && shown ? "読み込み中" : outcome}</h2></div>
+              {error ? <button type="button" onClick={() => window.location.reload()}>{error === "signed_out" ? "再ログイン" : "再読み込み"}</button> : null}
               {warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
-              {shown ? shown.inquiries === null ? <p>問い合わせの受付件数は取得できませんでした。</p>
-                : shown.inquiries.range && !silent.has("inquiries") ? <p>問い合わせは<wbr />受付{shown.inquiries.accepted}件、<wbr />GA4の記録{shown.inquiries.recorded}件<wbr /><span>（{shortDay(shown.inquiries.range.start)}〜{shortDay(shown.inquiries.range.end)}）</span></p>
+              {shown ? shown.inquiries === null ? <p>問い合わせ　受付件数の取得エラー</p>
+                : shown.inquiries.range && !silent.has("inquiries") ? <p>問い合わせ　<wbr /><span>受付{shown.inquiries.accepted}件 / GA4 {shown.inquiries.recorded}件</span><wbr /> <span>{shortDay(shown.inquiries.range.start)}〜{shortDay(shown.inquiries.range.end)}</span></p>
                   : null : null}
             </div>
           </div>
-          {sample ? <p className={ui.sample}>これは見本の数字です。実際のアクセスではありません。</p> : null}
+          {sample ? <p className={ui.sample}>見本データ</p> : null}
         </div>
       </section>
 
       {shown ? (
         <div className={ui.results} aria-busy={loading}>
           {sites.map((site) => <SiteSection key={site.id} site={site} metrics={shown} />)}
-          <section className={ui.reading} aria-labelledby="reading-title">
-            <div className={ui.shell}>
-              <h2 id="reading-title">数字の見方</h2>
-              <ul>
-                {mixed ? <li>{shortDay(MEASUREMENT_FIXED_ON)}以前の数字には、オーナー自身と自動操作のアクセスが含まれます。</li> : null}
-                {shown.thresholded ? <li>人数が少ないため、GA4が一部の数字を伏せています。実際より少なく見えることがあります。</li> : null}
-                <li>人数はGA4の推定です。同じ人が複数の操作をすると、それぞれに数えます。</li>
-                <li>推移は終わった週だけを、項目ごとの高さで示します。5人未満の項目は、いっぱいの高さが5人です。縦の線は計測を直した時点です。</li>
-                <li>「最後の記録」は国内のアクセスで見ています。</li>
-              </ul>
-            </div>
-          </section>
         </div>
       ) : null}
 
       <section className={ui.optOut} aria-labelledby="opt-out-title">
         <div className={ui.shell}>
-          <h2 id="opt-out-title">自分のアクセスを<wbr />数えない</h2>
+          <h2 id="opt-out-title">計測除外</h2>
           <div>
-            <p>使っているブラウザーごとに、3つとも一度ずつ開いてください。Safariではしばらくすると設定が消えることがあるので、そのときは開き直します。</p>
+            <p>ブラウザごとに設定</p>
             <ul>
               {sites.map(({ id, name, origin }) => (
                 <li key={id}>
-                  <a className={ui.cta} href={`${origin}/?measure=off`} target="_blank" rel="noopener noreferrer"><span>{name}の計測から外す</span><Outlet /></a>
-                  <a className={ui.back} href={`${origin}/?measure=on`} target="_blank" rel="noopener noreferrer" aria-label={`${name}の計測に戻す`}>計測に戻す</a>
+                  <a className={ui.cta} href={`${origin}/?measure=off`} target="_blank" rel="noopener noreferrer"><span>{name} を除外</span><Outlet /></a>
+                  <a className={ui.back} href={`${origin}/?measure=on`} target="_blank" rel="noopener noreferrer" aria-label={`${name} の除外を解除`}>解除</a>
                 </li>
               ))}
             </ul>

@@ -28,6 +28,10 @@
 - **Cytellectのデモ**：「開いた」は `/demo` の閲覧、「操作した」は `/demo` での `demo_step_click`。LPからデモを開くボタンも同じイベント名を送るが、ページのパスが `/` なので混ざらない。
 - **2026-12-26から記録する項目**：問い合わせと参加登録の送信、COMPASSの登録ボタン、CytellectのLPの90%到達。それより前は0ではなく「未計測」として扱い、前の期間と比べない。
 - **2026-12-26以前**：オーナー自身と自動操作のアクセスが含まれる。
+- **割合と合計**：同じ人が複数の操作をすると、それぞれに数える。足しても閲覧者数にはならない。
+- **週別の棒**：終わった週だけを、項目ごとの最大を高さいっぱいにして描く。最大が5人未満の項目は、高さいっぱいを5人とする。縦の線は計測を直した時点。
+- **最終記録**：対象の切り替えによらず、国内のアクセスで見る。
+- **自分の除外**：ブラウザごと、サイトごとの設定。Safariはしばらく使わないサイトの設定を消すことがあるので、そのときは設定し直す。
 
 ## 3. 記録が途絶えたことの知らせ
 
@@ -75,17 +79,18 @@ Pages `yuto-matsui-site` →「Settings」→「Variables and Secrets」の **Pr
 
 ## 5. うまく出ないとき
 
-画面に、直す場所が文で出る。`/admin/api/metrics` の応答の `code` との対応は次のとおり。
+画面の表示と、`/admin/api/metrics` の応答の `code`、直し方の対応。
 
-| `code` | 原因 |
-|---|---|
-| `signed_out` | Accessを通っていない、または期限切れ |
-| `access_configuration` | `ADMIN_ACCESS_TEAM_DOMAIN` か `ADMIN_ACCESS_AUD` がない、または形が違う |
-| `ga4_configuration` | `GA4_SERVICE_ACCOUNT` がない、JSONではない、または鍵が無効 |
-| `ga4_disabled` | Google Analytics Data APIが有効になっていない |
-| `ga4_permission` | サービスアカウントがGA4の閲覧者になっていない |
-| `ga4_busy` | GA4の利用枠を使い切った |
-| `ga4` | そのほかのGA4の失敗。Functionのlog（`event: admin_metrics`）の `detail` を見る |
+| 画面 | `code` | 直し方 |
+|---|---|---|
+| ログインの期限切れ | `signed_out` | 再ログインする |
+| Cloudflare Access 未設定 | `access_configuration` | `ADMIN_ACCESS_TEAM_DOMAIN` と `ADMIN_ACCESS_AUD` を確かめる（手順2・3） |
+| GA4の鍵が未登録、または無効 | `ga4_configuration` | `GA4_SERVICE_ACCOUNT` に、JSONファイルの中身がすべて入っているか確かめる（手順1・3） |
+| Google Analytics Data API が無効 | `ga4_disabled` | Google Cloudで有効にする（手順1） |
+| GA4の閲覧権限なし | `ga4_permission` | サービスアカウントをGA4の閲覧者に加える（手順1） |
+| GA4の利用上限 | `ga4_busy` | 1時間ほど待つ |
+| GA4の取得エラー | `ga4` | Functionのlog（`event: admin_metrics`）の `detail` を見る |
+| 接続エラー | なし | 通信を確かめて再読み込みする |
 
 logには、token、鍵、メールアドレスを出さない。
 

@@ -15,7 +15,7 @@ export const countryOptions = ["jp", "all"] as const;
 export type PeriodDays = (typeof periodOptions)[number];
 export type CountryScope = (typeof countryOptions)[number];
 
-export const stages = { read: "読んだ", interest: "興味を持った", action: "行動した", other: "ほかのリンク" } as const;
+export const stages = { read: "読んだ", interest: "興味を持った", action: "行動した", other: "その他" } as const;
 export type Stage = keyof typeof stages;
 
 export type Trigger = {
@@ -54,10 +54,10 @@ export const sites: readonly Site[] = [
     hosts: ["yuto-matsui.com"],
     silentAfterDays: 3,
     triggers: [
-      { id: "scroll", stage: "read", label: "90%までスクロール", event: "scroll" },
-      { id: "cytellect", stage: "interest", label: "Cytellectへ", event: "click", links: ["https://cytellect.vercel.app", "https://cytellect.app"] },
-      { id: "topos", stage: "interest", label: "Toposへ", event: "click", links: ["https://web--devfest2026-t167."] },
-      { id: "contact", stage: "action", label: "問い合わせの送信", event: "contact_submit", since: NEW_EVENTS },
+      { id: "scroll", stage: "read", label: "90%スクロール", event: "scroll" },
+      { id: "cytellect", stage: "interest", label: "Cytellect", event: "click", links: ["https://cytellect.vercel.app", "https://cytellect.app"] },
+      { id: "topos", stage: "interest", label: "Topos", event: "click", links: ["https://web--devfest2026-t167."] },
+      { id: "contact", stage: "action", label: "問い合わせ", event: "contact_submit", since: NEW_EVENTS },
       { id: "github", stage: "other", label: "GitHub", event: "click", links: ["https://github.com/genellect"] },
       { id: "instagram", stage: "other", label: "Instagram", event: "click", links: ["https://www.instagram.com/n.m.w.314"] },
       { id: "articles", stage: "other", label: "掲載記事", event: "click", links: ["https://mainichi.jp/", "https://www.army.mil/"] }
@@ -71,13 +71,13 @@ export const sites: readonly Site[] = [
     hosts: ["cytellect.app", "cytellect.vercel.app"],
     silentAfterDays: 7,
     triggers: [
-      { id: "scroll", stage: "read", label: "LPの90%までスクロール", event: "scroll", path: "/", since: NEW_EVENTS },
-      { id: "demo-open", stage: "interest", label: "デモを開いた", event: "page_view", path: "/demo" },
+      { id: "scroll", stage: "read", label: "LP 90%スクロール", event: "scroll", path: "/", since: NEW_EVENTS },
+      { id: "demo-open", stage: "interest", label: "デモ閲覧", event: "page_view", path: "/demo" },
       // The LP's buttons into the demo send the same event from "/".
-      { id: "demo-use", stage: "interest", label: "デモを操作した", event: "demo_step_click", path: "/demo" },
-      { id: "store", stage: "action", label: "Microsoft Storeへ", event: "store_click" },
+      { id: "demo-use", stage: "interest", label: "デモ操作", event: "demo_step_click", path: "/demo" },
+      { id: "store", stage: "action", label: "Microsoft Store", event: "store_click" },
       { id: "download", stage: "action", label: "ダウンロード", event: "download_click" },
-      { id: "consult", stage: "action", label: "導入相談へ", event: "consult_click" }
+      { id: "consult", stage: "action", label: "導入相談", event: "consult_click" }
     ]
   },
   {
@@ -87,11 +87,11 @@ export const sites: readonly Site[] = [
     hosts: ["compass-official.pages.dev"],
     silentAfterDays: 14,
     triggers: [
-      { id: "scroll", stage: "read", label: "90%までスクロール", event: "scroll" },
-      { id: "demo", stage: "interest", label: "COMPASS Interactiveのデモへ", event: "click", links: ["https://compass-interactive.pages.dev/demo"] },
-      { id: "library", stage: "action", label: "未来戦略ライブラリの登録ボタン", event: "fsl_cta_click", since: NEW_EVENTS },
-      { id: "join", stage: "action", label: "参加登録の送信", event: "community_join_submit", since: NEW_EVENTS },
-      { id: "contact", stage: "action", label: "問い合わせの送信", event: "contact_submit", since: NEW_EVENTS }
+      { id: "scroll", stage: "read", label: "90%スクロール", event: "scroll" },
+      { id: "demo", stage: "interest", label: "Interactive デモ", event: "click", links: ["https://compass-interactive.pages.dev/demo"] },
+      { id: "library", stage: "action", label: "ライブラリ登録ボタン", event: "fsl_cta_click", since: NEW_EVENTS },
+      { id: "join", stage: "action", label: "参加登録", event: "community_join_submit", since: NEW_EVENTS },
+      { id: "contact", stage: "action", label: "問い合わせ", event: "contact_submit", since: NEW_EVENTS }
     ]
   }
 ];
@@ -169,15 +169,15 @@ export function warningsFor(metrics: AdminMetrics): Warning[] {
     warnings.push({
       id: site.id,
       text: last
-        ? `${site.name}の閲覧が、${shortDay(last)}を最後に${daysBetween(last, metrics.today)}日間記録されていません。計測が止まっている可能性があります。`
-        : `${site.name}の閲覧が、${LAST_RECORD_DAYS}日間記録されていません。計測が止まっている可能性があります。`
+        ? `${site.name}　${shortDay(last)}から記録なし（${daysBetween(last, metrics.today)}日）`
+        : `${site.name}　${LAST_RECORD_DAYS}日以上 記録なし`
     });
   }
   const { inquiries } = metrics;
   if (inquiries && inquiries.accepted > 0 && inquiries.recorded === 0) {
     warnings.push({
       id: "inquiries",
-      text: `yuto-matsui.comで問い合わせを${inquiries.accepted}件受け付けていますが、GA4の記録は0件です。送信の計測が止まっている可能性があります（計測から外したブラウザーや広告ブロックからの送信でも起こります）。`
+      text: `問い合わせ　受付${inquiries.accepted}件 / GA4 0件`
     });
   }
   return warnings;

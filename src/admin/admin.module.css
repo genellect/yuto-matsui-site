@@ -53,13 +53,13 @@
 }
 .hero > .shell { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); align-items: center; gap: 40px clamp(40px, 6vw, 88px); }
 
-.kicker { color: var(--ink-soft); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; }
-.intro h1 { margin-top: 12px; color: var(--ink); font-size: clamp(2.9rem, 4.3vw, 4.15rem); font-weight: 660; letter-spacing: -0.065em; line-height: 0.96; }
-.period { min-height: 3.4em; margin-top: 24px !important; color: var(--ink-soft); }
+.intro h1 { color: var(--ink); font-size: clamp(2.9rem, 4.3vw, 4.15rem); font-weight: 660; letter-spacing: -0.065em; line-height: 0.96; }
+.period { min-height: 1.7em; margin-top: 24px !important; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.period span { white-space: nowrap; }
+.note { color: var(--ink-soft); font-size: 0.875rem; }
 
-.controls { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-top: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
 .choice { min-width: 0; margin: 0; padding: 0; border: 0; }
-.choice legend { padding: 0 0 6px; color: var(--ink-soft); font-size: 0.875rem; }
 /* The header's JP / EN switch, at a size that carries a filter. */
 .choice > div { display: flex; padding: 3px; border: 1px solid rgba(36, 80, 117, 0.13); border-radius: 999px; background: rgba(255, 255, 255, 0.86); }
 .choice label { position: relative; display: flex; min-width: 68px; min-height: 44px; align-items: center; justify-content: center; padding: 0 16px; border-radius: 999px; color: var(--ink-soft); font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
@@ -161,20 +161,17 @@
 .weekly :is(th, td):first-child { text-align: left; }
 .weekly thead th { color: var(--ink-soft); font-weight: 500; }
 
-.reading { padding: 40px 0 clamp(48px, 5vw, 72px); background: #fff; }
-.reading > .shell, .optOut > .shell { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); gap: 24px clamp(48px, 8vw, 118px); align-items: start; }
-.reading h2 { color: var(--ink); font-size: 1rem; font-weight: 700; }
-.reading ul { display: grid; max-width: 44em; gap: 6px; color: var(--ink-soft); font-size: 0.875rem; }
+.optOut > .shell { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); gap: 24px clamp(48px, 8vw, 118px); align-items: start; }
 
 /* Ground, heading and call to action: .contact, .contactCopy > a. */
 .optOut { padding: clamp(48px, 4vw, 64px) 0 clamp(68px, 7vw, 96px); border-top: 1px solid rgba(54, 113, 137, 0.1); background: radial-gradient(circle at 8% 14%, rgba(80, 199, 205, 0.11), transparent 30%), radial-gradient(circle at 88% 82%, rgba(91, 124, 219, 0.08), transparent 35%), linear-gradient(180deg, #fbfdfc 0%, #eff7f8 100%); }
 .optOut h2 { color: var(--deep); font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.4; }
-.optOut p { max-width: 44em; }
-.optOut ul { display: grid; gap: 12px; margin-top: 24px; }
+.optOut p { color: var(--ink-soft); }
+.optOut ul { display: grid; gap: 12px; margin-top: 16px; }
 .optOut li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
 .cta { display: inline-flex; width: min(320px, 100%); min-height: 48px; align-items: center; justify-content: space-between; gap: 24px; padding: 0 16px; border: 1px solid var(--deep); border-radius: var(--corner); background: var(--deep); color: #fff !important; font-size: 0.9375rem; font-weight: 700; text-decoration: none; transition: border-color 180ms ease, background 180ms ease, transform 180ms ease; }
 .cta:hover { border-color: #183a4f; background: #183a4f; transform: translateY(-2px); }
-.outcome button { min-height: 44px; margin-top: 12px; padding: 0 20px; border: 1px solid var(--deep); border-radius: var(--corner); background: var(--deep); color: #fff; font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
+.outcome button { justify-self: start; min-height: 44px; margin-top: 4px; padding: 0 20px; border: 1px solid var(--deep); border-radius: var(--corner); background: var(--deep); color: #fff; font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
 .outcome button:hover { background: #183a4f; }
 .back { display: inline-flex; min-height: 44px; align-items: center; font-size: 0.9375rem; text-underline-offset: 3px; }
 
@@ -197,11 +194,10 @@
 @media (max-width: 900px) {
   .hero { padding-top: calc(68px + 40px); }
   .period { min-height: 0; margin-top: 16px !important; }
-  .controls { gap: 16px; }
   .choice label { min-width: 64px; padding: 0 13px; }
   .siteHead .weeks, .trend .weeks { max-width: 340px; }
   .visitors { flex-wrap: wrap; gap: 8px 24px; }
-  .reading > .shell, .optOut > .shell { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .optOut > .shell { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
   /* The lines run downwards: three sites side by side, meeting above the outcome. */
   .arrival { grid-template-columns: minmax(0, 1fr); }
@@ -214,7 +210,7 @@
   .threadsDown { display: block; }
   .outcome { justify-items: center; padding: 26px 0 0; text-align: center; }
   .outcome::before { top: 0; left: calc(50% - 7.5px); margin-top: 0; }
-  .outcome ul { text-align: left; }
+  .outcome button { justify-self: center; }
 
   /* Each operation becomes a small block: name and people, the facts on one line, then the weeks. */
   .triggers, .triggers tbody { display: block; }

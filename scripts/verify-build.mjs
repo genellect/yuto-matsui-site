@@ -36,7 +36,7 @@ assert.deepEqual(JSON.parse(await readFile('out/_routes.json','utf8')),{version:
  const html=await readFile('out/admin/index.html','utf8');
  assert(/<meta name="robots" content="noindex, nofollow"\/>/.test(html),'admin is not indexed');
  assert(!html.includes('G-EHKJ8B8N0Y'),'admin does not load GA4');
- if(!process.env.CF_PAGES_BRANCH||process.env.CF_PAGES_BRANCH==='main')assert(!html.includes('見本の数字'),'admin carries no sample numbers');
+ if(!process.env.CF_PAGES_BRANCH||process.env.CF_PAGES_BRANCH==='main')assert(!html.includes('見本データ'),'admin carries no sample numbers');
  assert(!(await readFile('out/sitemap.xml','utf8')).includes('/admin'),'admin stays out of the sitemap');
 }
 // A production build must carry its own Turnstile site key, never the public test key.
