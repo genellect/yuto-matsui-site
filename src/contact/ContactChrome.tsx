@@ -5,7 +5,9 @@ import founder from "../ja/founder.module.css";
 import styles from "./contact-chrome.module.css";
 
 // Contact is one page of the portfolio: it carries the top page's header and footer, with
-// section links pointing back to the top page and Contact as the current page.
+// section links pointing back to the top page and Contact as the current page. The admin page
+// carries the same pair, with neither item current.
+type Page = "contact" | "admin";
 
 function ArrowIcon() {
   return <span aria-hidden="true">{pageCopy.externalArrow}</span>;
@@ -29,8 +31,8 @@ function GitHubIcon() {
   );
 }
 
-// The top page's menu items, pointing back to the top page; Contact is the current page.
-const mobileMenuLinks = [
+// The top page's menu items, pointing back to the top page.
+const mobileMenuLinks = (page: Page) => [
   { label: pageCopy.navExpertise, href: "/#expertise" },
   { label: pageCopy.navFragments, href: "/#fragments" },
   { label: pageCopy.navProducts, href: "/#products" },
@@ -38,10 +40,12 @@ const mobileMenuLinks = [
   { label: pageCopy.navMedia, href: "/#media" },
   { label: pageCopy.navStory, href: "/#story" },
   { label: pageCopy.navOffHours, href: "/#off-hours" },
-  { label: pageCopy.navContact, href: "/contact/", current: true }
-] as const;
+  { label: pageCopy.navContact, href: "/contact/", current: page === "contact" }
+];
 
-export function ContactHeader() {
+export function ContactHeader({ page = "contact" }: { page?: Page }) {
+  const current = page === "contact" ? "page" as const : undefined;
+  const japaneseHref = page === "contact" ? "/contact/" : "/";
   return (
     <>
       <a className={`${founder.skipLink} ${styles.portfolio}`} href="#main">{pageCopy.skipLink}</a>
@@ -62,14 +66,14 @@ export function ContactHeader() {
           <a href="/#media">{pageCopy.navMedia}</a>
           <a href="/#story">{pageCopy.navStory}</a>
           <a href="/#off-hours">{pageCopy.navOffHours}</a>
-          <a href="/contact/" aria-current="page">{pageCopy.navContact}</a>
+          <a href="/contact/" aria-current={current}>{pageCopy.navContact}</a>
           <span className={founder.desktopLanguageSwitch} aria-label={pageCopy.languageLabel}>
-            <a href="/contact/" aria-current="page">{pageCopy.japaneseLanguage}</a><span>{pageCopy.languageSeparator}</span><a href="/en/">{pageCopy.englishLanguage}</a>
+            <a href={japaneseHref} aria-current="page">{pageCopy.japaneseLanguage}</a><span>{pageCopy.languageSeparator}</span><a href="/en/">{pageCopy.englishLanguage}</a>
           </span>
         </nav>
         <JapaneseMobileMenu
-          links={mobileMenuLinks}
-          japaneseHref="/contact/"
+          links={mobileMenuLinks(page)}
+          japaneseHref={japaneseHref}
           panelClassName={styles.portfolio}
           socials={<>
             <a href="https://www.instagram.com/n.m.w.314/?__pwa=1#" target="_blank" rel="noopener noreferrer" aria-label={pageCopy.mobileExternalIcons}><InstagramIcon /></a>
@@ -81,7 +85,7 @@ export function ContactHeader() {
   );
 }
 
-export function ContactFooter() {
+export function ContactFooter({ page = "contact" }: { page?: Page }) {
   return (
     <footer className={`${founder.footer} ${styles.portfolio}`} data-contact-footer>
       <div className={founder.footerPrimary}>
@@ -89,12 +93,12 @@ export function ContactFooter() {
         <nav aria-label={pageCopy.footerLinksLabel}>
           <a href="https://www.instagram.com/n.m.w.314/?__pwa=1#" target="_blank" rel="noopener noreferrer">{pageCopy.footerInstagram}<ArrowIcon /></a>
           <a href="https://github.com/genellect" target="_blank" rel="noopener noreferrer">{pageCopy.footerGitHub}<ArrowIcon /></a>
-          <a href="#contact-top">{pageCopy.backToTop}</a>
+          <a href={`#${page}-top`}>{pageCopy.backToTop}</a>
         </nav>
       </div>
       <div className={founder.footerLanguageSwitch} aria-label={pageCopy.footerLanguageSwitch}>
         <span>{pageCopy.footerLanguageSwitch2}</span>
-        <div><a href="/contact/" aria-current="page">{pageCopy.footerLanguageSwitch3}</a><a href="/en/">{pageCopy.footerLanguageSwitch4}</a></div>
+        <div><a href={page === "contact" ? "/contact/" : "/"} aria-current="page">{pageCopy.footerLanguageSwitch3}</a><a href="/en/">{pageCopy.footerLanguageSwitch4}</a></div>
       </div>
       <p className={founder.copyright}>{pageCopy.copyright}</p>
     </footer>

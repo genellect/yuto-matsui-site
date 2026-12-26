@@ -21,11 +21,11 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck && npm run build && npm run verify
-      - run: node --test tests/deployment-readiness.test.mjs tests/contact-function.test.ts
+      - run: node --test tests/deployment-readiness.test.mjs tests/contact-function.test.ts tests/admin-metrics.test.ts
 
   # Decides how much of the browser suite a change needs. A pull request that touches only
   # Markdown documents or agent settings runs no browser tests; one that touches only Contact
-  # runs only the Contact tests; anything else, and every push, runs all of them.
+  # runs only the tests of the pages that use it (Contact, and the admin page that shares its header); anything else, and every push, runs all of them.
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -47,13 +47,13 @@ jobs:
             # Root-level and docs/ Markdown, agent settings and the PR template never reach the site.
             docs_only='^([^/]+\.md|docs/.+\.md|\.claude/.+|\.github/pull_request_template\.md)$'
             if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -vqE "$docs_only"; then e2e=false; fi
-            contact_only='^(src/contact/|src/app/\(contact\)/|functions/|tests/e2e/contact\.spec\.ts$|tests/contact-function\.test\.ts$|docs/contact/)'
+            contact_only='^(src/contact/|src/app/\(contact\)/|functions/api/|tests/e2e/contact\.spec\.ts$|tests/contact-function\.test\.ts$|docs/contact/)'
             if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -vqE "$contact_only"; then full=0; fi
           fi
           if [ "$full" = 1 ]; then
             echo 'shards=[1,2,3]' >> "$GITHUB_OUTPUT"; echo 'only=' >> "$GITHUB_OUTPUT"
           else
-            echo 'shards=[1]' >> "$GITHUB_OUTPUT"; echo 'only=tests/e2e/contact.spec.ts' >> "$GITHUB_OUTPUT"
+            echo 'shards=[1]' >> "$GITHUB_OUTPUT"; echo 'only=tests/e2e/contact.spec.ts tests/e2e/admin.spec.ts' >> "$GITHUB_OUTPUT"
           fi
           echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
 

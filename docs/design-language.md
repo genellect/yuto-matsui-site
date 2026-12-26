@@ -41,6 +41,15 @@ yuto-matsui.com の見た目を変えるときの判断基準です。正本は�
 
 JPの紙面と同じ値を使う（`contact.module.css` の変数に、JPのどの値から来たかを注記している）。角丸は `--radius: 12px`、エラーは `--error #b3263b`。
 
+## 管理画面（`/admin/`、`src/admin/`）
+
+JPトップの世界観で作る（オーナーの指示、2026-12-26）。`admin.module.css` に、値がJPのどの規則から来たかを注記している。
+
+- ヘッダー・フッターはContactと同じ共通部品。地は、heroの方眼と淡い光、Media・Credentials・Workの地、Contactの地を順に使う。見出しはセクション見出しの組み、ボタンは右上だけを丸めたContactのCTAの形。カードは使わず、線と余白で区切る。
+- heroの「1点に集まる3本の線」を、3サイトの記録が届く様子に使う。色は分野色で、yuto-matsui.comが `--ai`、Cytellectが `--bio`、COMPASSが `--education`。記録が止まったサイトの線は、エラー色の点線にする。同じことを必ず文でも示す。
+- 線が伸びる動きは、数字が届いたときの1回だけ。reduced motionでは動かさない。
+- 棒の色は、小さな面でも見えるよう分野色の濃い方（`#3458bd`、`#24775d`、`#8d5922`）を使う。1サイト1色で、色だけで区別させない。
+
 ## Layoutとbreakpoint
 
 - 主な切り替えは `max-width: 900px`（Desktop→1列）と `640px`（Mobile）。補助に `1100px`、`700px`、`360px` と、高さの条件（`max-height: 720px`、`600px`）がある。
