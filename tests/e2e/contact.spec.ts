@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from '../support/responsive-fixture';
+import { productionOrigin, test as productionTest, visitProductionAsPerson } from '../support/production-visitor';
 
 // The fixture already blocks analytics, external forms and real POSTs to /api/contact.
 // Each test that submits installs its own page-level mock; no message ever leaves the browser.
@@ -364,3 +365,23 @@ test('Japanese portfolio links to the personal Contact page', async ({ page }) =
   await expect(page.locator('#contact-cta a[href="/contact/"]')).toHaveCount(1);
   await expect(page.locator('a[href*="compass-official.pages.dev/contact"]')).toHaveCount(0);
 });
+
+// GA4 records that a message was accepted, and nothing about its content.
+for (const { name, status, body, honeypot, events } of [
+  { name: 'an accepted message', status: 200, body: '{"ok":true}', honeypot: '', events: [['event', 'contact_submit']] },
+  { name: 'a refused message', status: 503, body: '{"ok":false,"code":"storage"}', honeypot: '', events: [] },
+  { name: 'a message caught by the honeypot', status: 200, body: '{"ok":true}', honeypot: 'https://example.com', events: [] }
+]) {
+  productionTest(`GA4 event for ${name}`, async ({ page }) => {
+    await visitProductionAsPerson(page);
+    await issueTurnstileTokens(page);
+    await page.route('**/api/contact', (route) => route.fulfill({ status, contentType: 'application/json', body }));
+    await page.goto(`${productionOrigin}/contact/`);
+    await fill(page);
+    await page.locator('#website').evaluate((input: HTMLInputElement, value) => { input.value = value; }, honeypot);
+    await submit(page).click();
+    if (status === 200) await expect(page.getByRole('heading', { name: 'メッセージを承りました' })).toBeVisible();
+    else await expect(page.getByRole('alert').filter({ hasText: '申し訳ありません' })).toBeVisible();
+    expect(await page.evaluate(() => [...(window as any).dataLayer].map((command) => [...command]).filter((command) => command[0] === 'event'))).toEqual(events);
+  });
+}

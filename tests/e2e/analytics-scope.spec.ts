@@ -36,3 +36,24 @@ for (const path of ['/', '/en/', '/contact/']) {
     expect(await analyticsState(page, path)).toEqual({ webdriver: false, tags: [], configs: [] });
   });
 }
+
+test('?measure=off keeps this browser out of GA4 until ?measure=on', async ({ page }) => {
+  await visitProductionAsPerson(page);
+  const notices: string[] = [];
+  page.on('dialog', dialog => { notices.push(dialog.message()); void dialog.accept(); });
+  const off = { webdriver: false, tags: [], configs: [] };
+  expect(await analyticsState(page, `${productionOrigin}/?measure=off`)).toEqual(off);
+  for (const path of ['/', '/en/', '/contact/']) expect(await analyticsState(page, productionOrigin + path)).toEqual(off);
+  expect((await analyticsState(page, `${productionOrigin}/?measure=on`)).configs).toEqual(['G-EHKJ8B8N0Y']);
+  expect((await analyticsState(page, `${productionOrigin}/`)).configs).toEqual(['G-EHKJ8B8N0Y']);
+  expect(notices).toEqual(['このブラウザーを計測から外しました。', 'このブラウザーを計測に戻しました。']);
+});
+
+test('?measure=off says so when the browser cannot keep the choice', async ({ page }) => {
+  await visitProductionAsPerson(page);
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('storage is full'); }; });
+  const notices: string[] = [];
+  page.on('dialog', dialog => { notices.push(dialog.message()); void dialog.accept(); });
+  await analyticsState(page, `${productionOrigin}/?measure=off`);
+  expect(notices).toEqual(['設定を保存できませんでした。このブラウザーは計測されます。']);
+});
