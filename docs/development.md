@@ -14,7 +14,7 @@ npm run typecheck
 npm run build
 npm run verify
 npm run test:e2e
-node --test tests/contact-function.test.ts
+node --test tests/contact-function.test.ts tests/admin-metrics.test.ts
 ```
 
 静的出力は `out/`、local配信は `npm run serve`（127.0.0.1:8798）です。
@@ -31,6 +31,7 @@ Playwrightはbundled Chromiumを使います。OS依存が不足するLinuxで�
   - 本番の確認は、merge前の本番を一度開いてキャッシュを残したブラウザーで行い、merge後に新しい画像へ切り替わることを確かめる。
 - `src/app/(contact)/contact/`・`src/contact/`: 個人Contact（`/contact/`）の画面、文言、入力検証。
 - `functions/api/contact.ts`: このサイトで唯一のPages Function（`POST /api/contact`）。`public/_routes.json` でこのpathだけを対象にする。
+- `src/app/(admin)/admin/`・`src/admin/`: アクセス計測の管理画面（`/admin/`）。サーバーを持たず、ログインしたGoogleアカウントの権限で、ブラウザーから既存のGA4を読む。設計・設定・確認方法は [管理画面](admin/metrics.md)。
 - Contactの設計・設定・経緯は [Contact実装案](contact/implementation-plan.md)。
 - 受け付けた問い合わせは、D1（binding `CONTACT_DB`）に記録してから受付完了を返す。表は `migrations/`、確認方法と導入の順序は [問い合わせ履歴](contact/inquiry-history.md)。
 - `tests/compare/baseline/`: 本番から取得した比較基準。比較を使う前に撮り直す。
@@ -100,7 +101,7 @@ Contactの作業をcloudのセッションで完結させるための設定。to
 CIは、ブラウザー不要の検査（`build`）とE2E（`e2e`）を同時に走らせ、両方が通ると `verify` が成功します。E2Eの範囲はPRの変更fileで決まります。
 
 - Markdown（rootと `docs/`）、`.claude/`、PR templateだけ：E2Eを省く。
-- Contactの範囲（`src/contact/`、`src/app/(contact)/`、`functions/`、Contactのテスト、`docs/contact/`）だけ：ContactのE2Eだけ。
+- Contactの範囲（`src/contact/`、`src/app/(contact)/`、`functions/`、Contactのテスト、`docs/contact/`）だけ：Contactと、ヘッダーとフッターを共有する管理画面のE2Eだけ。
 - それ以外のPRと、mainへのpush：全E2Eを3分割で実行。
 
 mainは自動build・公開され、`Production verification` が本番ドメインのcommitとHTTPを確認します。

@@ -31,10 +31,18 @@ assert.deepEqual(JSON.parse(await readFile('out/_routes.json','utf8')),{version:
  for(const m of html.matchAll(/(?:src|href)="(\/_next\/[^"?#]+)[^"]*"/g))assert((await stat('out'+m[1])).isFile(),m[1]);
  assert(!(await readFile('out/sitemap.xml','utf8')).includes('/contact/'),'contact stays out of the sitemap');
 }
+{
+ // The admin page is public HTML without numbers: it must stay unindexed, unmeasured and, outside Preview, free of the sample.
+ const html=await readFile('out/admin/index.html','utf8');
+ assert(/<meta name="robots" content="noindex, nofollow"\/>/.test(html),'admin is not indexed');
+ assert(!html.includes('G-EHKJ8B8N0Y'),'admin does not load GA4');
+ if(!process.env.CF_PAGES_BRANCH||process.env.CF_PAGES_BRANCH==='main')assert(!html.includes('見本データ'),'admin carries no sample numbers');
+ assert(!(await readFile('out/sitemap.xml','utf8')).includes('/admin'),'admin stays out of the sitemap');
+}
 // A production build must carry its own Turnstile site key, never the public test key.
 if(process.env.CF_PAGES_BRANCH==='main'){const key=process.env.NEXT_PUBLIC_CONTACT_TURNSTILE_SITE_KEY?.trim()??'';assert(key&&!key.startsWith('1x000000')&&!key.startsWith('2x000000')&&!key.startsWith('3x000000'),'production Turnstile site key');}
 for(const path of ['robots.txt','sitemap.xml','1692e67b895d46c0b6124bd047f73fcd.txt','_headers'])await stat('out/'+path);
-console.log(`Verified two portfolio routes, the Contact route, ${references} literal image references, exported assets, and the single-Function boundary. Runtime-composed paths are checked by network E2E.`);
+console.log(`Verified two portfolio routes, the Contact and admin routes, ${references} literal image references, exported assets, and the single-Function boundary. Runtime-composed paths are checked by network E2E.`);
 
 const deliveryHeaders=await readFile('out/_headers','utf8');
 assert(/X-Portfolio-Commit: [a-f0-9]{40}/.test(deliveryHeaders),'deployment identity header');

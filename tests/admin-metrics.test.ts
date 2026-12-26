@@ -1,0 +1,164 @@
+import { afterEach, beforeEach, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { collect, type Report } from "../src/admin/collect.ts";
+import { GoogleError, runReports } from "../src/admin/google.ts";
+import { lastRecorded, rangeOf, sites, todayInTokyo, warningsFor, type AdminMetrics, type CountryScope } from "../src/admin/metrics.ts";
+import { answerFrom, type Visit } from "./support/fake-ga4.ts";
+
+// No test reaches Google: reports are answered from invented visits.
+const NOW = new Date("2027-01-20T03:00:00Z");
+
+describe("the numbers", () => {
+  let asked: any[] = [];
+  const load = (visits: Visit[], country: CountryScope = "jp") => collect(async (requests) => {
+    asked = requests;
+    return requests.map(answerFrom(visits)) as Report[];
+  }, NOW, country);
+  const app = { host: "cytellect.app" };
+
+  test("one answer holds every period, each counting a person once", async () => {
+    const view = (person: string, day: string) => ({ host: "yuto-matsui.com", event: "page_view", person, day });
+    const metrics = await load([view("a", "2027-01-19"), view("a", "2027-01-15"), view("b", "2027-01-18"), view("c", "2027-01-05"), view("d", "2026-11-10"), view("e", "2026-09-01"), view("today", "2027-01-20")]);
+    const { people, previous, daily } = metrics.sites.portfolio.visitors;
+    assert.deepEqual(people, { d1: 1, d7: 2, d30: 3, d90: 4, all: 5 });
+    assert.deepEqual(previous, { d1: 1, d7: 0, d30: 0, d90: 1, all: null });
+    assert.equal(metrics.firstDay, "2026-09-01");
+    assert.equal(daily.length, 141);
+    assert.deepEqual(daily.slice(-5), [1, 0, 0, 1, 1]);
+    assert.equal(lastRecorded(metrics.sites.portfolio.visitors, metrics.firstDay), "2027-01-19");
+    assert.equal(lastRecorded(metrics.sites.compass.visitors, metrics.firstDay), null);
+  });
+
+  test("the LP's buttons into the demo are not counted as using it", async () => {
+    const metrics = await load([
+      { ...app, event: "demo_step_click", path: "/", person: "a", day: "2027-01-19" },
+      { ...app, event: "demo_step_click", path: "/demo", person: "b", day: "2027-01-19" },
+      { ...app, event: "page_view", path: "/demo", person: "b", day: "2027-01-19" },
+      { ...app, event: "page_view", path: "/demo", person: "c", day: "2027-01-19" },
+      { ...app, event: "page_view", path: "/", person: "a", day: "2027-01-19" }
+    ]);
+    const { visitors, "demo-open": open, "demo-use": use } = metrics.sites.cytellect;
+    assert.deepEqual([visitors.people.d1, open.people.d1, use.people.d1], [3, 2, 1]);
+  });
+
+  test("a person following two links of one trigger is one person", async () => {
+    const click = (link: string, person = "a") => ({ host: "yuto-matsui.com", event: "click", link, person, day: "2027-01-19" });
+    const metrics = await load([click("https://github.com/genellect"), click("https://github.com/genellect/cytellect"), click("https://github.com/other"), click("https://cytellect.app/", "b")]);
+    assert.equal(metrics.sites.portfolio.github.people.d7, 1);
+    assert.equal(metrics.sites.portfolio.cytellect.people.d7, 1);
+    assert.equal(metrics.sites.portfolio.topos.people.d7, 0);
+  });
+
+  test("Cytellect's former address counts, and Preview hosts do not", async () => {
+    const metrics = await load([
+      { host: "cytellect.vercel.app", event: "page_view", person: "old", day: "2026-10-28" }, { ...app, event: "page_view", person: "new", day: "2026-11-20" },
+      { host: "x.yuto-matsui-site.pages.dev", event: "page_view", person: "p", day: "2026-11-20" }
+    ]);
+    assert.equal(metrics.sites.cytellect.visitors.people.d90, 2);
+    assert.equal(metrics.sites.portfolio.visitors.people.all, 0);
+  });
+
+  test("days before an event existed are not measured, rather than zero", async () => {
+    const metrics = await load([{ host: "compass-official.pages.dev", event: "page_view", person: "a", day: "2026-12-20" }]);
+    const { previous, daily } = metrics.sites.compass.library;
+    assert.deepEqual(previous, { d1: 0, d7: 0, d30: null, d90: null, all: null });
+    assert.deepEqual(daily.slice(0, 8), [null, null, null, null, null, null, 0, 0]);
+    assert.equal(metrics.sites.compass.scroll.previous.d30, 0);
+  });
+
+  test("Japan only, or every country with countries in place of regions", async () => {
+    const visits = [{ ...app, event: "page_view", person: "a", day: "2027-01-19", region: "Tokyo" }, { ...app, event: "page_view", person: "b", day: "2027-01-19", country: "United States", region: "Ohio" }];
+    const japan = await load(visits);
+    assert.deepEqual([japan.country, japan.sites.cytellect.visitors.people.d1], ["jp", 1]);
+    assert.deepEqual(japan.attributes.cytellect.region.d1, [{ value: "Tokyo", people: 1 }]);
+    const metrics = await load(visits, "all");
+    assert.deepEqual([metrics.country, metrics.sites.cytellect.visitors.people.d1], ["all", 2]);
+    assert.deepEqual(metrics.attributes.cytellect.region.d1, [{ value: "Japan", people: 1 }, { value: "United States", people: 1 }]);
+  });
+
+  test("attributes are per period, largest first, five at most, without unset values", async () => {
+    const from = (region: string, count: number, day: string) => Array.from({ length: count }, (_, index) => ({ ...app, event: "page_view", region, person: `${region}${index}`, day }));
+    const metrics = await load([...from("Tokyo", 5, "2027-01-19"), ...from("(not set)", 4, "2027-01-19"), ...from("Osaka", 3, "2027-01-10"), ...from("Chiba", 2, "2027-01-10"), ...from("Kyoto", 2, "2027-01-10"), ...from("Nara", 1, "2027-01-10"), ...from("Mie", 1, "2027-01-10")]);
+    const { region } = metrics.attributes.cytellect;
+    assert.deepEqual(region.d7.map(({ value, people }) => `${value} ${people}`), ["Tokyo 5"]);
+    assert.deepEqual(region.d30.map(({ value, people }) => `${value} ${people}`), ["Tokyo 5", "Osaka 3", "Chiba 2", "Kyoto 2", "Mie 1"]);
+    assert.deepEqual(region.all, region.d30);
+    assert.deepEqual(metrics.attributes.compass.region.all, []);
+  });
+
+  test("the reports stay within what GA4 allows in one request", async () => {
+    await load([]);
+    assert(asked.length <= 60, `${asked.length} reports`);
+    assert(asked.every((request) => request.dateRanges.length <= 4));
+  });
+});
+
+describe("asking GA4", () => {
+  const realFetch = globalThis.fetch;
+  let sent: { url: string; authorization: string; requests: unknown[] }[] = [];
+  let running = 0;
+  let most = 0;
+  let respond: (requests: unknown[]) => Response = (requests) => Response.json({ reports: requests.map((request) => ({ request })) });
+  beforeEach(() => {
+    sent = []; running = 0; most = 0;
+    globalThis.fetch = async (input, init) => {
+      const { requests } = JSON.parse(String(init!.body)) as { requests: unknown[] };
+      sent.push({ url: String(input), authorization: (init!.headers as Record<string, string>).Authorization, requests });
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5 * (sent.length % 3)));
+      running -= 1;
+      return respond(requests);
+    };
+  });
+  afterEach(() => { globalThis.fetch = realFetch; respond = (requests) => Response.json({ reports: requests.map((request) => ({ request })) }); });
+
+  test("reads the existing property in batches of five, two at a time, and keeps the order", async () => {
+    const answers = await runReports("the-token", Array.from({ length: 23 }, (_, index) => index)) as unknown as { request: number }[];
+    assert.deepEqual(answers.map(({ request }) => request), Array.from({ length: 23 }, (_, index) => index));
+    assert.deepEqual(sent.map(({ requests }) => requests.length).sort(), [3, 5, 5, 5, 5]);
+    assert.equal(most, 2);
+    assert(sent.every(({ url, authorization }) => url === "https://analyticsdata.googleapis.com/v1beta/properties/543532575:batchRunReports" && authorization === "Bearer the-token"));
+  });
+
+  const refuse = (status: number, error: unknown = {}) => () => Response.json({ error }, { status });
+  for (const [name, code, answer] of [
+    ["an expired sign-in", "signed_out", refuse(401)],
+    ["an account that cannot view the property", "ga4_permission", refuse(403, { status: "PERMISSION_DENIED" })],
+    ["the API is off", "ga4_disabled", refuse(403, { details: [{ reason: "SERVICE_DISABLED" }] })],
+    ["the quota is used up", "ga4_busy", refuse(429)],
+    ["a refused request", "ga4", refuse(400)],
+    ["an answer without reports", "ga4", () => Response.json({})],
+    ["an answer that is not JSON", "ga4", () => new Response("<html>")],
+    ["no connection", "offline", () => { throw new TypeError("Failed to fetch"); }]
+  ] as [string, string, () => Response][]) test(`${name} is told apart`, async () => {
+    respond = answer;
+    await assert.rejects(runReports("the-token", [1]), (problem) => problem instanceof GoogleError && problem.code === code);
+  });
+});
+
+describe("dates and warnings", () => {
+  test("the day changes at midnight in Tokyo", () => {
+    assert.equal(todayInTokyo(new Date("2026-12-26T14:59:59Z")), "2026-12-26");
+    assert.equal(todayInTokyo(new Date("2026-12-26T15:00:00Z")), "2026-12-27");
+  });
+  test("periods are whole days up to yesterday and adjoin the one before", () => {
+    assert.deepEqual(rangeOf("d1", "2027-03-01"), { current: { start: "2027-02-28", end: "2027-02-28" }, previous: { start: "2027-02-27", end: "2027-02-27" } });
+    assert.deepEqual(rangeOf("d30", "2027-03-01"), { current: { start: "2027-01-30", end: "2027-02-28" }, previous: { start: "2026-12-31", end: "2027-01-29" } });
+    assert.deepEqual(rangeOf("all", "2027-03-01", "2026-08-28"), { current: { start: "2026-08-28", end: "2027-02-28" }, previous: null });
+  });
+
+  const metrics = (last: Partial<Record<string, string | null>>) => ({
+    today: "2027-01-20", firstDay: "2027-01-01",
+    sites: Object.fromEntries(sites.map(({ id }) => {
+      const day = id in last ? last[id] : "2027-01-19";
+      return [id, { visitors: { daily: Array.from({ length: 19 }, (_, index) => (day && index < Number(day.slice(8)) ? 1 : 0)) } }];
+    }))
+  }) as unknown as AdminMetrics;
+  const ids = (value: AdminMetrics) => warningsFor(value).map(({ id }) => id);
+  test("a site is silent only after its own number of days", () => {
+    assert.deepEqual(ids(metrics({})), []);
+    assert.deepEqual(ids(metrics({ portfolio: "2027-01-18", cytellect: "2027-01-14", compass: "2027-01-07" })), []);
+    assert.deepEqual(ids(metrics({ portfolio: "2027-01-17", cytellect: "2027-01-13", compass: "2027-01-06" })), ["portfolio", "cytellect", "compass"]);
+    assert.deepEqual(ids(metrics({ compass: null })), ["compass"]);
+  });
+});
