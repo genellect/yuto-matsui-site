@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { collect, type Report } from "../src/admin/collect.ts";
-import { GoogleError, runReports } from "../src/admin/google.ts";
+import { AdminError, runReports } from "../src/admin/client.ts";
 import { lastRecorded, rangeOf, sites, todayInTokyo, warningsFor, type AdminMetrics, type CountryScope } from "../src/admin/metrics.ts";
 import { answerFrom, type Visit } from "./support/fake-ga4.ts";
 
@@ -93,46 +93,42 @@ describe("the numbers", () => {
   });
 });
 
-describe("asking GA4", () => {
+describe("asking the Function", () => {
   const realFetch = globalThis.fetch;
-  let sent: { url: string; authorization: string; requests: unknown[] }[] = [];
+  const echo = (requests: unknown[]) => Response.json({ reports: requests.map((request) => ({ request })) });
+  let sent: { url: string; requests: unknown[] }[] = [];
   let running = 0;
   let most = 0;
-  let respond: (requests: unknown[]) => Response = (requests) => Response.json({ reports: requests.map((request) => ({ request })) });
+  let respond: (requests: unknown[]) => Response = echo;
   beforeEach(() => {
-    sent = []; running = 0; most = 0;
+    sent = []; running = 0; most = 0; respond = echo;
     globalThis.fetch = async (input, init) => {
       const { requests } = JSON.parse(String(init!.body)) as { requests: unknown[] };
-      sent.push({ url: String(input), authorization: (init!.headers as Record<string, string>).Authorization, requests });
+      sent.push({ url: String(input), requests });
       most = Math.max(most, ++running);
       await new Promise((resolve) => setTimeout(resolve, 5 * (sent.length % 3)));
       running -= 1;
       return respond(requests);
     };
   });
-  afterEach(() => { globalThis.fetch = realFetch; respond = (requests) => Response.json({ reports: requests.map((request) => ({ request })) }); });
+  afterEach(() => { globalThis.fetch = realFetch; });
 
-  test("reads the existing property in batches of five, two at a time, and keeps the order", async () => {
-    const answers = await runReports("the-token", Array.from({ length: 23 }, (_, index) => index)) as unknown as { request: number }[];
+  test("goes in batches of five, two at a time, and keeps the order", async () => {
+    const answers = await runReports(Array.from({ length: 23 }, (_, index) => index)) as unknown as { request: number }[];
     assert.deepEqual(answers.map(({ request }) => request), Array.from({ length: 23 }, (_, index) => index));
     assert.deepEqual(sent.map(({ requests }) => requests.length).sort(), [3, 5, 5, 5, 5]);
     assert.equal(most, 2);
-    assert(sent.every(({ url, authorization }) => url === "https://analyticsdata.googleapis.com/v1beta/properties/543532575:batchRunReports" && authorization === "Bearer the-token"));
+    assert(sent.every(({ url }) => url === "/admin/api"));
   });
 
-  const refuse = (status: number, error: unknown = {}) => () => Response.json({ error }, { status });
-  for (const [name, code, answer] of [
-    ["an expired sign-in", "signed_out", refuse(401)],
-    ["an account that cannot view the property", "ga4_permission", refuse(403, { status: "PERMISSION_DENIED" })],
-    ["the API is off", "ga4_disabled", refuse(403, { details: [{ reason: "SERVICE_DISABLED" }] })],
-    ["the quota is used up", "ga4_busy", refuse(429)],
-    ["a refused request", "ga4", refuse(400)],
-    ["an answer without reports", "ga4", () => Response.json({})],
-    ["an answer that is not JSON", "ga4", () => new Response("<html>")],
-    ["no connection", "offline", () => { throw new TypeError("Failed to fetch"); }]
-  ] as [string, string, () => Response][]) test(`${name} is told apart`, async () => {
+  for (const [name, code, detail, answer] of [
+    ["a refusal", "ga4_permission", "403 PERMISSION_DENIED", () => Response.json({ error: "ga4_permission", detail: "403 PERMISSION_DENIED" }, { status: 502 })],
+    ["an answer without reports", "ga4", "incomplete", () => Response.json({})],
+    ["an answer that is not JSON", "ga4", "200", () => new Response("<html>")],
+    ["no connection", "offline", "", () => { throw new TypeError("Failed to fetch"); }]
+  ] as [string, string, string, () => Response][]) test(`${name} is told apart`, async () => {
     respond = answer;
-    await assert.rejects(runReports("the-token", [1]), (problem) => problem instanceof GoogleError && problem.code === code);
+    await assert.rejects(runReports([1]), (problem) => problem instanceof AdminError && problem.code === code && problem.detail === detail);
   });
 });
 

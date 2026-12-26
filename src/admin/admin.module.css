@@ -64,6 +64,10 @@
 .gate { display: grid; box-sizing: border-box; min-height: 100vh; min-height: 100svh; align-content: center; justify-items: center; gap: 20px; padding: 32px 22px; text-align: center; }
 .gate h1 { color: var(--ink); font-size: 1.5rem; font-weight: 660; letter-spacing: -0.03em; line-height: 1.3; }
 .gate .cta { justify-self: center; margin: 0; }
+.signIn { min-height: 44px; color-scheme: light; } /* Google draws the button here; its frame needs a light scheme. */
+/* Most answers come sooner than this would be read. */
+.gate [role="status"] { animation: gateWait 0s 400ms both; }
+@keyframes gateWait { from { visibility: hidden; } to { visibility: visible; } }
 .gate [role="alert"] p { color: var(--error); font-weight: 700; }
 .page code { color: var(--ink-soft); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
 

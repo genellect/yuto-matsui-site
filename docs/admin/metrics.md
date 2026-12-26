@@ -2,28 +2,30 @@
 
 `https://yuto-matsui.com/admin/` で、yuto-matsui.com、Cytellect、COMPASSの計測を、GA4を開かずに見る画面。2026-12-26、オーナーの指示により追加した。
 
-数字の元は、3サイトがいま使っているGA4（測定ID `G-EHKJ8B8N0Y`、プロパティID `543532575`）そのもの。GA4のアカウント、プロパティ、タグは新しく作らない。読むときも、このGA4を見られる既存のGoogleアカウントでログインする。
+数字の元は、3サイトがいま使っているGA4（測定ID `G-EHKJ8B8N0Y`、プロパティID `543532575`）そのもの。GA4のアカウント、プロパティ、タグは新しく作らない。
 
 ## 1. 構成
 
 ```text
 /admin/（静的なHTML。数字は含まない）
-  1. 「Googleでログイン」→ Googleのログイン画面 ──▶ 1時間だけ有効な、閲覧専用のtoken
-  2. ブラウザー → GA4 Data API（ログインした人の権限で読む）
-  3. 5つの期間の人数と属性、日別の人数をまとめて集計して表示する
+  1. Googleでログイン ──▶ 本人確認の結果（名前とメールアドレスだけ。GA4の権限は求めない）
+  2. /admin/api（Pages Function）── オーナーのアカウントなら、30日有効なcookieを渡す
+  3. ブラウザー ──▶ /admin/api ──▶ GA4 Data API（サービスアカウントが閲覧専用で読む）
+  4. ブラウザーで、5つの期間の人数と属性、日別の人数をまとめて集計して表示する
 ```
 
-- **誰が見られるか**：GA4がこのプロパティの閲覧を許しているGoogleアカウントだけ。ページのURLは誰でも開けるが、数字はGA4から、権限のある人にしか返らない。
-- **秘密の値がない**：サーバー、鍵、Pagesの環境変数を使わない。`src/site.ts` のOAuthクライアントIDは公開してよい値で、Googleは `https://yuto-matsui.com` からの利用だけを受け付ける。
-- **求める権限**：`analytics.readonly`（GA4の閲覧）だけ。
-- **tokenの置き場所**：開いているタブ（sessionStorage）だけ。1時間で切れる。タブを閉じると消える。
+- **誰が見られるか**：`ADMIN_EMAIL` に登録した1つのGoogleアカウントだけ。ページのURLは誰でも開けるが、ログインのボタンしか出ない。
+- **本人確認**：Functionが、Googleの署名、宛先（このサイトのクライアントID）、発行時刻、確認済みのメールアドレスを確かめる。
+- **ログインの保持**：cookie `__Secure-admin`（HttpOnly、Secure、SameSite=Strict、`/admin` だけ）。30日で切れる。`ADMIN_EMAIL` か `GA4_SERVICE_ACCOUNT` を替えると、すべてのログインが無効になる。
+- **GA4の権限**：サービスアカウントは、このプロパティの閲覧者。使う権限も `analytics.readonly` だけ。Functionは決まったプロパティの集計にしか取り次がない。
+- **ログイン画面に警告が出ない理由**：GA4の権限をログインで求めないため。求めると、審査を受けていないアプリには、Googleが「確認されていません」と警告を出す。最初はその方式で公開し、2026-12-26に、オーナーの指摘で今の方式に変えた。
 - **切り替え**：1回の読み込みで、1日・7日・30日・90日・全期間をすべて集計する。期間の切り替えに通信はしない。「国内」のあとに「全世界」も続けて読んでおく。
-- **保存**：開いたブラウザーのlocalStorage（`admin-metrics-3-jp`・`-all`）に前回の数字を残し、次に開いたときはログインなしで先に出す。「更新」を押すとログインして読み直す。「ログアウト」を押したとき、または閲覧権限のないアカウントだったときは消す。個人の情報は含まない。
+- **保存**：開いたブラウザーのlocalStorage（`admin-metrics-4-jp`・`-all`）に前回の数字を残し、次に開いたときは先に出してから更新する。ログアウトしたとき、またはログインが切れていたときは消す。個人の情報は含まない。
 - **計測しない**：管理画面ではGA4のタグを動かさない。
-- **転送の例外**：`yuto-matsui.com` は、決めたpath以外をCOMPASSへ転送する（CloudflareのSingle Redirect `Return COMPASS routes to pages.dev`）。2026-12-26、オーナーの指示で、この規則の条件の最後に次を加えた。ほかの条件と規則は変えていない。管理画面のpathを変えるときは、ここも変える。
+- **転送の例外**：`yuto-matsui.com` は、決めたpath以外をCOMPASSへ転送する（CloudflareのSingle Redirect `Return COMPASS routes to pages.dev`）。この規則の条件の最後に、次の3つが要る。`/admin/` と `/admin` は、2026-12-26にオーナーの指示で加えた。管理画面のpathを変えるときは、ここも変える。
 
   ```text
-   and http.request.uri.path ne "/admin/" and http.request.uri.path ne "/admin"
+   and http.request.uri.path ne "/admin/" and http.request.uri.path ne "/admin" and http.request.uri.path ne "/admin/api"
   ```
 
 - **Preview**：Googleのログインが本番のアドレスしか受け付けないので、見本の数字を「見本データ」と表示して出す。本番のbuildには見本を含めない。
@@ -52,45 +54,44 @@
 
 ## 4. 設定の手順（最初の1回だけ）
 
-[Google Cloud](https://console.cloud.google.com/) で行う。費用はかからない。GA4を見ているGoogleアカウントで開く。
+費用はかからない。Google Cloudのプロジェクトは `yuto-matsui-site`。Google Analytics Data APIの有効化と、ログイン用のOAuthクライアントID（`src/site.ts` の `ADMIN_GOOGLE_CLIENT_ID`、生成元は `https://yuto-matsui.com` だけ）は、2026-12-26に設定済み。クライアントIDは公開してよい値。
 
-2026-12-26に、プロジェクト `yuto-matsui-site` で設定済み。以下は、作り直すときの手順。
+1. **GA4を読むサービスアカウントを作る**：[サービス アカウント](https://console.cloud.google.com/iam-admin/serviceaccounts?project=yuto-matsui-site) →「サービス アカウントを作成」。名前は `ga4-reader` など。「ロール」と「アクセス権を持つユーザー」は空のままでよい。
+2. **鍵を作る**：作ったサービスアカウントを開き、「鍵」→「キーを追加」→「新しい鍵を作成」→「JSON」。ファイルが1つ保存される。
+3. **GA4で閲覧を許す**：[GA4](https://analytics.google.com/) の「管理」→「プロパティのアクセス管理」→「＋」→「ユーザーを追加」。サービスアカウントのメールアドレス（`…@yuto-matsui-site.iam.gserviceaccount.com`）を入れ、役割は「閲覧者」。
+4. **Cloudflareに登録する**：Workers & Pages → `yuto-matsui-site` →「設定」→「変数とシークレット」。環境は「本番」、種類は「シークレット」で、次の2つを加える。
+   - `ADMIN_EMAIL`：ログインに使う自分のGoogleアカウントのメールアドレス
+   - `GA4_SERVICE_ACCOUNT`：手順2のファイルの中身全部
+5. **ファイルを消す**：登録したら、手順2のファイルをパソコンから削除する。
+6. **デプロイする**：登録した値は、次のデプロイから効く。
 
-1. **プロジェクトを作る**：名前は `yuto-matsui-site` など。COMPASSの登録で使っているプロジェクトは使わない。同意画面の設定がプロジェクトで1つしかなく、そちらに影響するため。
-2. **APIを有効にする**：「APIとサービス」→「ライブラリ」で `Google Analytics Data API` を探し、「有効にする」。
-3. **ログイン画面を作る**：「Google Auth Platform」（または「OAuth同意画面」）で次のように入れる。
-   - アプリ名は `yuto-matsui.com Analytics` など。メールアドレスは自分のもの。
-   - 対象は「外部」。公開ステータスは「テスト中」のままにし、「テストユーザー」に自分のメールアドレスを加える。
-   - 「データアクセス」で、スコープ `https://www.googleapis.com/auth/analytics.readonly` を加える。
-4. **クライアントIDを作る**：「クライアント」→「クライアントを作成」。種類は「ウェブ アプリケーション」。「承認済みのJavaScript生成元」に `https://yuto-matsui.com` だけを入れる。リダイレクトURIは空のまま。
-5. **クライアントIDを登録する**：`….apps.googleusercontent.com` で終わる値を、`src/site.ts` の `ADMIN_GOOGLE_CLIENT_ID` に入れて公開する。公開してよい値なので、chatやPRに書いてよい。一緒に表示されるクライアント シークレットは使わない。どこにも貼らない。
-
-初めてログインするとき、「このアプリはGoogleで確認されていません」と出る。自分で作ったアプリで、使うのも自分だけなので、そのまま進んでよい。「テスト中」のあいだは、同じ画面がときどきまた出る。
+鍵の中身は、chat、PR、文書に貼らない。漏れたときは、手順2の画面でその鍵を削除し、新しい鍵を作って手順4をやり直す。
 
 ### 確かめること
 
 1. ログインしていないブラウザーで開くと、「Admin」とログインのボタンだけが出る。
 2. ログインすると3サイトの数字が出る。GA4の画面の同じ期間の「総ユーザー数」と大きく違わない。
-3. GA4の権限がないGoogleアカウントでは、数字が出ない。
+3. ほかのGoogleアカウントでは、「許可されていないアカウント」と出て、数字は出ない。
 
 ## 5. うまく出ないとき
 
-項目名の下に、Googleが返した理由（`popup_closed`、`403 PERMISSION_DENIED` など）をそのまま出す。
+項目名の下に、返ってきた理由（`403 PERMISSION_DENIED` など）をそのまま出す。
 
 | 画面 | 原因と直し方 |
 |---|---|
-| Google クライアントID 未設定 | `ADMIN_GOOGLE_CLIENT_ID` が空（手順5） |
-| ポップアップのブロック | ブラウザーの設定で、yuto-matsui.comのポップアップを許す |
-| ログインの中止 | ログイン画面を閉じた、またはGoogleが断った。テストユーザーに入っているか確かめる（手順3） |
-| ログインの期限切れ | もう一度ログインする |
-| GA4の閲覧権限なし | GA4を見られるアカウントでログインし、GA4の閲覧の許可にチェックを入れる |
-| Google Analytics Data API が無効 | 有効にする（手順2） |
+| サーバーの設定が未登録 | 下に出ている名前の値がCloudflareにない（手順4）。登録したあとにデプロイしたか確かめる |
+| ログインの失敗 | もう一度ログインする。続くときは、パソコンの時刻がずれていないか確かめる |
+| 許可されていないアカウント | `ADMIN_EMAIL` と違うアカウント |
+| GA4の鍵が無効 | 鍵が途中で切れているか、Google Cloudで削除された（手順2と4） |
+| GA4の閲覧権限なし | GA4でサービスアカウントに閲覧者を付ける（手順3） |
+| Google Analytics Data API が無効 | Google Cloudで有効にする |
 | GA4の利用上限 | 1時間ほど待つ |
-| GA4の取得エラー | 時間をおいて更新する。続くときは、ブラウザーの開発者ツールで `batchRunReports` の応答を見る |
-| 接続エラー | 通信を確かめる。広告ブロックが `accounts.google.com` を止めていないか確かめる |
-
-ログイン画面に `origin_mismatch` と出るときは、手順4の生成元が `https://yuto-matsui.com` になっているか確かめる。
+| GA4の取得エラー | 時間をおいて更新する。続くときは、下に出ている理由を調べる |
+| 接続エラー | 通信を確かめる。`accounts.google.com` と出るときは、広告ブロックが止めていないか確かめる |
 
 ## 6. 切り戻し
 
-管理画面のPRをrevertすると、画面がなくなる。計測と問い合わせの受付には影響しない。転送の規則からは、1節の条件を取り除く。Google Cloudのプロジェクトは、使わないなら削除する。
+管理画面のPRをrevertすると、画面がなくなる。計測と問い合わせの受付には影響しない。続けて次も行う。
+
+- Cloudflareの転送の規則から、1節の条件を取り除く。
+- Cloudflareの `ADMIN_EMAIL` と `GA4_SERVICE_ACCOUNT`、GA4の閲覧者、サービスアカウントを削除する。

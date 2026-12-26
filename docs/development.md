@@ -30,8 +30,9 @@ Playwrightはbundled Chromiumを使います。OS依存が不足するLinuxで�
   - 既存の画像・動画の中身を差し替えるときは、ファイル名も変える（例：`name-20261118.png`）。画像は `max-age=14400` で配信されるため、同じURLのまま中身だけ変えると、以前ページを開いたブラウザーには最大4時間古い画像が出る。
   - 本番の確認は、merge前の本番を一度開いてキャッシュを残したブラウザーで行い、merge後に新しい画像へ切り替わることを確かめる。
 - `src/app/(contact)/contact/`・`src/contact/`: 個人Contact（`/contact/`）の画面、文言、入力検証。
-- `functions/api/contact.ts`: このサイトで唯一のPages Function（`POST /api/contact`）。`public/_routes.json` でこのpathだけを対象にする。
-- `src/app/(admin)/admin/`・`src/admin/`: アクセス計測の管理画面（`/admin/`）。サーバーを持たず、ログインしたGoogleアカウントの権限で、ブラウザーから既存のGA4を読む。設計・設定・確認方法は [管理画面](admin/metrics.md)。
+- `functions/api/contact.ts`: 個人ContactのPages Function（`POST /api/contact`）。
+- `src/app/(admin)/admin/`・`src/admin/`・`functions/admin/api.ts`: アクセス計測の管理画面（`/admin/`）と、本人確認をしてGA4へ取り次ぐPages Function。設計・設定・確認方法は [管理画面](admin/metrics.md)。
+- Pages Functionはこの2本だけで、`public/_routes.json` でそれぞれのpathだけを対象にする。`npm run verify` が確かめる。
 - Contactの設計・設定・経緯は [Contact実装案](contact/implementation-plan.md)。
 - 受け付けた問い合わせは、D1（binding `CONTACT_DB`）に記録してから受付完了を返す。表は `migrations/`、確認方法と導入の順序は [問い合わせ履歴](contact/inquiry-history.md)。
 - `tests/compare/baseline/`: 本番から取得した比較基準。比較を使う前に撮り直す。
@@ -91,7 +92,7 @@ Contactの作業をcloudのセッションで完結させるための設定。to
 
 ## セキュリティの設定
 
-- `public/_headers`：静的配信のすべてのpath（ページ・画像・404・転送）に `Strict-Transport-Security: max-age=31536000` と `X-Frame-Options: DENY` を付ける。Pages Functionの `/api/contact` には `_headers` が効かないので付かない（JSONだけを返す）。`npm run verify` が両方の存在を確かめる。
+- `public/_headers`：静的配信のすべてのpath（ページ・画像・404・転送）に `Strict-Transport-Security: max-age=31536000` と `X-Frame-Options: DENY` を付ける。Pages Functionの `/api/contact` と `/admin/api` には `_headers` が効かないので付かない（JSONだけを返す）。`npm run verify` が両方の存在を確かめる。
 - HSTSには `includeSubDomains` と `preload` を付けない（後から外しにくいため）。取り消すときは、行を消す前に `max-age=0` を配信する。`verify` は値を固定していないので、`max-age=0` でもbuildは通る。
 - `.claude/settings.json`：Claude Codeに、mainへの `git push` と、`.env`・`.env.*`・`.dev.vars`・`.dev.vars.*` の読み取りを禁止する。agentの事故を防ぐための補助で、GitHub側の保護の代わりにはならない。mainにいるときの引数なしの `git push` のように、branch名が書かれないcommandは止められない。
 - `.gitignore`：`.env*` と `.dev.vars*`（Cloudflareのローカル用secret）をcommitしない。
@@ -101,7 +102,7 @@ Contactの作業をcloudのセッションで完結させるための設定。to
 CIは、ブラウザー不要の検査（`build`）とE2E（`e2e`）を同時に走らせ、両方が通ると `verify` が成功します。E2Eの範囲はPRの変更fileで決まります。
 
 - Markdown（rootと `docs/`）、`.claude/`、PR templateだけ：E2Eを省く。
-- Contactの範囲（`src/contact/`、`src/app/(contact)/`、`functions/`、Contactのテスト、`docs/contact/`）だけ：Contactと、ヘッダーとフッターを共有する管理画面のE2Eだけ。
+- Contactの範囲（`src/contact/`、`src/app/(contact)/`、`functions/api/`、Contactのテスト、`docs/contact/`）だけ：Contactと、ヘッダーとフッターを共有する管理画面のE2Eだけ。
 - それ以外のPRと、mainへのpush：全E2Eを3分割で実行。
 
 mainは自動build・公開され、`Production verification` が本番ドメインのcommitとHTTPを確認します。
