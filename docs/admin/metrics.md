@@ -48,6 +48,8 @@
 
 [Google Cloud](https://console.cloud.google.com/) で行う。費用はかからない。GA4を見ているGoogleアカウントで開く。
 
+2026-12-26に、プロジェクト `yuto-matsui-site` で設定済み。以下は、作り直すときの手順。
+
 1. **プロジェクトを作る**：名前は `yuto-matsui-site` など。COMPASSの登録で使っているプロジェクトは使わない。同意画面の設定がプロジェクトで1つしかなく、そちらに影響するため。
 2. **APIを有効にする**：「APIとサービス」→「ライブラリ」で `Google Analytics Data API` を探し、「有効にする」。
 3. **ログイン画面を作る**：「Google Auth Platform」（または「OAuth同意画面」）で次のように入れる。
