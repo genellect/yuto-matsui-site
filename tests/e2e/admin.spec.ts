@@ -79,11 +79,13 @@ for (const { name, viewport } of layouts) {
   });
 }
 
-test('before signing in the page shows no numbers and asks GA4 for nothing; it is not measured or indexed', async ({ page }) => {
+test('before signing in the page is a name and a button, and asks GA4 for nothing; it is not measured or indexed', async ({ page }) => {
   const tags: string[] = [];
   page.on('request', request => { if (/googletagmanager|google-analytics/.test(new URL(request.url()).hostname)) tags.push(request.url()); });
   const ga4 = await open(page);
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
+  await expect(page.locator('body')).toHaveText(/^\s*Admin\s*Googleでログイン\s*$/, { useInnerText: true });
+  await expect(page.getByRole('link')).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.getByText('見本データ')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'COMPASS' })).toHaveCount(0);
@@ -158,7 +160,7 @@ test('an account without access to the property keeps no numbers; signing out re
   const ga4 = await openSignedIn(page);
   ga4.answer = () => ({ status: 403, body: { error: { status: 'PERMISSION_DENIED' } } });
   await page.reload();
-  await expect(main(page).getByRole('alert')).toContainText('GA4の閲覧権限なし');
+  await expect(main(page).getByRole('alert')).toContainText('GA4の閲覧権限なし403 PERMISSION_DENIED');
   await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
   expect(await savedKeys(page)).toBe(0);
 
@@ -166,7 +168,7 @@ test('an account without access to the property keeps no numbers; signing out re
   await enter(page);
   await expect.poll(() => savedKeys(page)).toBe(2);
   await main(page).getByRole('button', { name: 'ログアウト' }).click();
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
   expect(await savedKeys(page)).toBe(0);
   expect(await page.evaluate(() => [(window as any).__revoked, sessionStorage.length])).toEqual(['test-token', 0]);
@@ -199,19 +201,20 @@ test('numbers that arrive after signing out are dropped', async ({ page }) => {
   await page.reload();
   await expect(main(page).getByText('更新中')).toBeVisible();
   await main(page).getByRole('button', { name: 'ログアウト' }).click();
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
   release();
   await expect.poll(() => answered).toBeGreaterThanOrEqual(8);
   await page.waitForTimeout(500);
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
   expect(await savedKeys(page)).toBe(0);
 });
 
 for (const [name, popup, text] of [
-  ['closed', "options.error_callback({ type: 'popup_closed' })", 'ログインの中止'],
-  ['blocked', "options.error_callback({ type: 'popup_failed_to_open' })", 'ポップアップのブロック'],
-  ['finished without the permission', "options.callback({ access_token: 'test-token', expires_in: 3599, scope: '' })", 'GA4の閲覧権限なし'],
+  ['closed', "options.error_callback({ type: 'popup_closed' })", 'ログインの中止popup_closed'],
+  ['refused by Google', "options.callback({ error: 'access_denied' })", 'ログインの中止access_denied'],
+  ['blocked', "options.error_callback({ type: 'popup_failed_to_open' })", 'ポップアップのブロックpopup_failed_to_open'],
+  ['finished without the permission', "options.callback({ access_token: 'test-token', expires_in: 3599, scope: '' })", 'GA4の閲覧権限なしanalytics.readonly'],
 ] as const) test(`a sign-in window that was ${name} can be tried again`, async ({ page }) => {
   const ga4 = await open(page, { popup });
   await enter(page);

@@ -16,9 +16,12 @@ const TOKEN_KEY = "admin-google-token";
 export type GoogleErrorCode = "not_configured" | "popup" | "cancelled" | "signed_out" | "ga4_permission" | "ga4_disabled" | "ga4_busy" | "ga4" | "offline";
 export class GoogleError extends Error {
   readonly code: GoogleErrorCode;
-  constructor(code: GoogleErrorCode) {
+  /** What Google itself answered, such as "403 PERMISSION_DENIED". Shown as is, to trace a failure from the screen. */
+  readonly detail: string;
+  constructor(code: GoogleErrorCode, detail = "") {
     super(code);
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -57,20 +60,20 @@ export function signIn(clientId: string): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!clientId) return reject(new GoogleError("not_configured"));
     const google = oauth2();
-    if (!google) return reject(new GoogleError("offline"));
+    if (!google) return reject(new GoogleError("offline", "accounts.google.com"));
     google.initTokenClient({
       client_id: clientId,
       scope: SCOPE,
       callback: (answer) => {
-        if (answer.error || !answer.access_token) return reject(new GoogleError("cancelled"));
+        if (answer.error || !answer.access_token) return reject(new GoogleError("cancelled", answer.error ?? "no_token"));
         // Google lets people untick a permission and still finish.
-        if (!google.hasGrantedAllScopes(answer, SCOPE)) return reject(new GoogleError("ga4_permission"));
+        if (!google.hasGrantedAllScopes(answer, SCOPE)) return reject(new GoogleError("ga4_permission", "analytics.readonly"));
         // Ends a minute early, so that a load never starts with a token about to expire.
         const until = Date.now() + (Number(answer.expires_in ?? 0) - 60) * 1000;
         try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token: answer.access_token, until })); } catch { /* asks again after a reload */ }
         resolve(answer.access_token);
       },
-      error_callback: ({ type }) => reject(new GoogleError(type === "popup_failed_to_open" ? "popup" : "cancelled"))
+      error_callback: ({ type }) => reject(new GoogleError(type === "popup_failed_to_open" ? "popup" : "cancelled", type))
     }).requestAccessToken({ prompt: "" });
   });
 }
@@ -92,12 +95,14 @@ export async function runReports(token: string, requests: unknown[]): Promise<Re
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ requests: batches[index] })
-      }).catch(() => { throw new GoogleError("offline"); });
-      const body = await response.json().catch(() => ({})) as { reports?: Report[]; error?: { details?: { reason?: string }[] } };
-      if (response.status === 401) throw new GoogleError("signed_out");
-      if (response.status === 429) throw new GoogleError("ga4_busy");
-      if (response.status === 403) throw new GoogleError(body.error?.details?.some(({ reason }) => reason === "SERVICE_DISABLED") ? "ga4_disabled" : "ga4_permission");
-      if (!response.ok || body.reports?.length !== batches[index].length) throw new GoogleError("ga4");
+      }).catch(() => { throw new GoogleError("offline", "analyticsdata.googleapis.com"); });
+      const body = await response.json().catch(() => ({})) as { reports?: Report[]; error?: { status?: string; details?: { reason?: string }[] } };
+      const reason = body.error?.details?.find((entry) => entry.reason)?.reason;
+      const detail = [response.status, body.error?.status, reason].filter(Boolean).join(" ");
+      if (response.status === 401) throw new GoogleError("signed_out", detail);
+      if (response.status === 429) throw new GoogleError("ga4_busy", detail);
+      if (response.status === 403) throw new GoogleError(reason === "SERVICE_DISABLED" ? "ga4_disabled" : "ga4_permission", detail);
+      if (!response.ok || body.reports?.length !== batches[index].length) throw new GoogleError("ga4", detail);
       results[index] = body.reports;
     }
   };

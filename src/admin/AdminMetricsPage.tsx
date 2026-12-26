@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
   MEASUREMENT_FIXED_ON,
   addDays,
@@ -284,11 +284,11 @@ function Choice<Value extends string>({ legend, name, options, value, onChange }
 
 const time = new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function AdminMetricsPage({ clientId, sample }: { clientId: string; sample?: AdminMetrics }) {
+export function AdminMetricsPage({ clientId, sample, header, footer }: { clientId: string; sample?: AdminMetrics; header: ReactNode; footer: ReactNode }) {
   const [period, setPeriod] = useState<Period>("d30");
   const [country, setCountry] = useState<CountryScope>("jp");
   const [loaded, setLoaded] = useState<Partial<Record<CountryScope, Loaded>>>({});
-  const [error, setError] = useState<GoogleErrorCode | null>(null);
+  const [error, setError] = useState<{ code: GoogleErrorCode; detail: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   // False until the browser's own storage has been read, so that nothing flashes.
@@ -304,11 +304,11 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
 
   /** Shows what went wrong while signing in or loading, and drops what the account may no longer have. */
   const stopWith = useCallback((problem: unknown) => {
-    const code = problem instanceof GoogleError ? problem.code : "ga4";
+    const { code, detail } = problem instanceof GoogleError ? problem : { code: "ga4" as const, detail: String(problem) };
     if (code === "signed_out" || code === "ga4_permission") { forgetToken(); setSignedIn(false); }
     // An account that may not read GA4 must not keep its numbers either.
     if (code === "ga4_permission") forget();
-    setError(code);
+    setError({ code, detail });
   }, [forget]);
 
   const load = useCallback(async (token: string) => {
@@ -355,14 +355,26 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
     if (token) void load(token);
   }, [load, sample]);
 
+  // Before signing in there is nothing to tell, so the page is a door and no more.
+  if (!sample && !loaded.jp && !loaded.all) return (
+    <main id="main" className={`${ui.page} ${ui.gate}`}>
+      <h1>Admin</h1>
+      {error ? <div role="alert"><p>{errors[error.code]}</p>{error.detail ? <code>{error.detail}</code> : null}</div> : null}
+      {loading ? <p role="status">読み込み中</p> : null}
+      {ready && !loading ? <button type="button" className={ui.cta} onClick={enter}>Googleでログイン</button> : null}
+    </main>
+  );
+
   const current = sample ? { metrics: { ...sample, country }, at: 0 } : loaded[country];
   const metrics = current?.metrics;
   const japan = sample ?? loaded.jp?.metrics;
   const warnings = japan ? warningsFor(japan) : [];
   const silent = new Set(warnings.map(({ id }) => id));
   const range = metrics ? rangeOf(period, metrics.today, metrics.firstDay) : undefined;
-  const outcome = error ? errors[error] : metrics ? (warnings.length ? "要確認" : "計測中") : loading || !ready ? "読み込み中" : signedIn ? "データなし" : "未ログイン";
+  const outcome = error ? errors[error.code] : metrics ? (warnings.length ? "要確認" : "計測中") : loading ? "読み込み中" : "データなし";
   return (
+    <>
+    {header}
     <main id="main" className={ui.page}>
       <div className={ui.bar}>
         <div className={ui.shell}>
@@ -400,9 +412,9 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
             </ul>
             <Threads key={metrics ? "arrived" : "waiting"} silent={silent} arrived={Boolean(metrics)} />
             <div className={ui.outcome} data-tone={error || warnings.length ? "attention" : undefined}>
-              <div role={error ? "alert" : "status"}><h2>{outcome}</h2></div>
+              <div role={error ? "alert" : "status"}><h2>{outcome}</h2>{error?.detail ? <code>{error.detail}</code> : null}</div>
               {loading && metrics ? <p>更新中</p> : null}
-              {ready && !loading && !sample && (!signedIn || error) ? <button type="button" onClick={enter}>{metrics && !error ? "更新" : "Googleでログイン"}</button> : null}
+              {ready && !loading && !sample && (!signedIn || error) ? <button type="button" className={ui.cta} onClick={enter}>{metrics && !error ? "更新" : "Googleでログイン"}</button> : null}
               {!error && warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
             </div>
           </div>
@@ -412,5 +424,7 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
 
       {metrics ? sites.map((site) => <SiteSection key={site.id} site={site} metrics={metrics} period={period} onPeriod={setPeriod} />) : null}
     </main>
+    {footer}
+    </>
   );
 }
