@@ -23,9 +23,18 @@ export function sampleMetrics(now: Date): AdminMetrics {
       lastRecorded: now28 ? addDays(today, id === visitors.id ? -1 : -(1 + (id.length % 3))) : null
     };
   };
+  const rows = (total: number, ...values: [string, number][]) => values.map(([value, share]) => ({ value, people: Math.round(total * share) })).filter((row) => row.people > 0);
+  const who = (total: number): AdminMetrics["attributes"]["portfolio"] => ({
+    region: rows(total, ["Tokyo", 0.42], ["Kanagawa", 0.16], ["Chiba", 0.1], ["Osaka", 0.08], ["Hokkaido", 0.06]),
+    source: rows(total, ["(direct)", 0.55], ["google", 0.2], ["ig", 0.14], ["bing", 0.05], ["github.com", 0.03]),
+    device: rows(total, ["desktop", 0.56], ["mobile", 0.41], ["tablet", 0.04]),
+    visit: rows(total, ["new", 0.86], ["returning", 0.19]),
+    language: rows(total, ["Japanese", 0.8], ["English", 0.12], ["Chinese", 0.08])
+  });
   return {
     today, days: 28, country: "jp", current, previous, weekStarts, thresholded: false,
     sites: Object.fromEntries(sites.map((site) => [site.id, Object.fromEntries([visitors, ...site.triggers].map(({ id, since }) => [id, metrics(site.id, id, since)]))])) as AdminMetrics["sites"],
+    attributes: Object.fromEntries(sites.map(({ id }) => [id, who(people[`${id} ${visitors.id}`][0])])) as AdminMetrics["attributes"],
     inquiries: { range: current, accepted: 2, recorded: 2 }
   };
 }

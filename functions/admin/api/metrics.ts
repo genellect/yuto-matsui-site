@@ -1,8 +1,10 @@
 import {
+  ATTRIBUTE_ROWS,
   GA4_PROPERTY_ID,
   LAST_RECORD_DAYS,
   MEASUREMENT_FIXED_ON,
   addDays,
+  attributes,
   countryOptions,
   isoWeekKey,
   periodOptions,
@@ -13,6 +15,8 @@ import {
   weekStartsFor,
   type AdminMetrics,
   type AdminMetricsError,
+  type Attribute,
+  type AttributeRows,
   type CountryScope,
   type DateRange,
   type PeriodDays,
@@ -205,6 +209,18 @@ async function collect(env: AdminEnv, token: string, now: Date, days: PeriodDays
     ];
   });
 
+  const described = sites.flatMap((site) => (Object.keys(attributes) as Attribute[]).map((attribute) => ({ site, attribute })));
+  const firstDescribed = requests.length;
+  requests.push(...described.map(({ site, attribute }) => ({
+    dimensionFilter: filterFor(site, visitors, country),
+    metrics: people,
+    dateRanges: [range(current)],
+    dimensions: [{ name: attribute === "region" && country === "all" ? "country" : attributes[attribute].dimension }],
+    orderBys: [{ metric: { metricName: "totalUsers" }, desc: true }],
+    // One more than is shown, because "(not set)" is dropped.
+    limit: ATTRIBUTE_ROWS + 1
+  })));
+
   // The inquiry history is compared from the first whole day of recording.
   const { current: month } = periodsFor(today, 28);
   const recordedFrom = addDays(MEASUREMENT_FIXED_ON, 1);
@@ -233,12 +249,20 @@ async function collect(env: AdminEnv, token: string, now: Date, days: PeriodDays
       lastRecorded: day ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}` : null
     } satisfies TriggerMetrics;
   });
+  const who = Object.fromEntries(sites.map(({ id }) => [id, {}])) as AdminMetrics["attributes"];
+  described.forEach(({ site, attribute }, index) => {
+    who[site.id][attribute] = (reports[firstDescribed + index].rows ?? [])
+      .map((row): AttributeRows[number] => ({ value: row.dimensionValues?.[0]?.value ?? "", people: Number(row.metricValues[0].value) }))
+      .filter(({ value }) => value && value !== "(not set)")
+      .slice(0, ATTRIBUTE_ROWS);
+  });
   const recorded = compared ? Number(reports.at(-1)!.rows?.[0]?.metricValues[0].value ?? 0) : 0;
 
   return {
     today, days, country, current, previous, weekStarts,
     thresholded: reports.some(({ metadata }) => metadata?.subjectToThresholding === true),
     sites: result,
+    attributes: who,
     inquiries: accepted === null ? null : { range: compared, accepted, recorded }
   };
 }

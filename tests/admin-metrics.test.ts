@@ -140,7 +140,19 @@ describe("the numbers", () => {
     const metrics = await (await get(await token(), "?days=90&country=all")).json() as AdminMetrics;
     assert.equal(metrics.days, 90);
     assert.equal(metrics.country, "all");
+    assert.deepEqual(batches.flat().filter((request) => request.dimensions?.[0].name === "country").length, 3);
     for (const request of batches.flat()) assert.equal(has(request, '"Japan"'), request.dimensions?.[0].name === "date");
+  });
+
+  test("attributes describe the visitors, largest first, without unset values", async () => {
+    answer = (request) => (request.dimensions?.[0].name === "region" && has(request, "cytellect.app")
+      ? { rows: [row(9, "Tokyo"), row(4, "(not set)"), row(3, "Osaka"), row(2, "Chiba"), row(2, "Kyoto"), row(1, "Nara")] } : {});
+    const metrics = await (await get(await token())).json() as AdminMetrics;
+    assert.deepEqual(metrics.attributes.cytellect.region.map(({ value, people }) => `${value} ${people}`), ["Tokyo 9", "Osaka 3", "Chiba 2", "Kyoto 2", "Nara 1"]);
+    assert.deepEqual(metrics.attributes.compass, { region: [], source: [], device: [], visit: [], language: [] });
+    const asked = batches.flat().filter((request) => request.orderBys?.[0].metric);
+    assert.equal(asked.length, 15);
+    assert(asked.every((request) => eventOf(request) === "page_view" && request.limit === 6));
   });
 
   test("unknown options fall back to the defaults", async () => {

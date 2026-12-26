@@ -37,6 +37,9 @@ for (const { name, viewport } of layouts) {
         await expect(row.getByText(`${sample.sites[site.id][trigger.id].people}人`, { exact: true })).toBeVisible();
       }
     }
+    await expect(page.getByText(/^20\d\d\/\d+\/\d+〜/)).toHaveCount(2);
+    const regions = page.getByRole('region', { name: 'yuto-matsui.com', exact: true }).getByRole('region', { name: '地域' });
+    await expect(regions.getByRole('listitem').first()).toHaveText(`東京${sample.attributes.portfolio.region[0].people}人`);
     for (const summary of await page.getByText('週別データ').all()) await summary.click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -60,13 +63,13 @@ test('the page itself is not measured, indexed, or shipped with the sample', asy
 test('period and country reload the numbers once each and are remembered', async ({ page }) => {
   const requests = await open(page, url => ({ body: { ...sample, days: Number(url.searchParams.get('days')), country: url.searchParams.get('country') } }));
   await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
-  await page.getByRole('radio', { name: '90日' }).check();
+  await page.getByRole('radio', { name: '直近90日' }).check();
   await expect.poll(() => requests.length).toBe(2);
   await page.getByRole('radio', { name: '全世界' }).check();
   await expect.poll(() => requests.length).toBe(3);
   await page.getByRole('radio', { name: '国内' }).check();
-  await page.getByRole('radio', { name: '28日' }).check();
-  await expect(page.getByRole('radio', { name: '28日' })).toBeChecked();
+  await page.getByRole('radio', { name: '直近28日' }).check();
+  await expect(page.getByRole('radio', { name: '直近28日' })).toBeChecked();
   expect(requests).toEqual(['?days=28&country=jp', '?days=90&country=jp', '?days=90&country=all']);
 });
 
@@ -81,7 +84,7 @@ test('silent records and an expired sign-in say what to do', async ({ page }) =>
   await expect(health).toContainText('COMPASS　90日以上 記録なし');
   await expect(health).toContainText('問い合わせ　受付2件 / GA4 0件');
   signedOut = true;
-  await page.getByRole('radio', { name: '90日' }).check();
+  await page.getByRole('radio', { name: '直近90日' }).check();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('ログインの期限切れ');
   await expect(page.getByRole('button', { name: '再ログイン' })).toBeVisible();
 });

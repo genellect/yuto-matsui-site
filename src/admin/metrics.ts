@@ -96,6 +96,22 @@ export const sites: readonly Site[] = [
   }
 ];
 
+/**
+ * Who the visitors are. Age and gender are left out: GA4 knew them for 11 of 904 people
+ * (2026-11-28 to 12-25). "region" becomes the country when every country is counted.
+ */
+export const attributes = {
+  region: { label: "地域", dimension: "region" },
+  source: { label: "流入元", dimension: "sessionSource" },
+  device: { label: "端末", dimension: "deviceCategory" },
+  visit: { label: "新規・再訪", dimension: "newVsReturning" },
+  language: { label: "言語", dimension: "language" }
+} as const;
+export type Attribute = keyof typeof attributes;
+export const ATTRIBUTE_ROWS = 5;
+/** The most common values, largest first. One person can appear under several. */
+export type AttributeRows = { value: string; people: number }[];
+
 /** Everyone who viewed a page; the denominator of every share. */
 export const visitors: Trigger = { id: "visitors", stage: "read", label: "閲覧者", event: "page_view" };
 
@@ -120,6 +136,7 @@ export type AdminMetrics = {
   /** GA4 withheld rows to protect small groups, so numbers may be low. */
   thresholded: boolean;
   sites: Record<Site["id"], Record<string, TriggerMetrics>>;
+  attributes: Record<Site["id"], Record<Attribute, AttributeRows>>;
   /** Accepted inquiries in the history against GA4's count; null when the history was unreadable. */
   inquiries: { range: DateRange | null; accepted: number; recorded: number } | null;
 };
@@ -177,7 +194,7 @@ export function warningsFor(metrics: AdminMetrics): Warning[] {
   if (inquiries && inquiries.accepted > 0 && inquiries.recorded === 0) {
     warnings.push({
       id: "inquiries",
-      text: `問い合わせ　受付${inquiries.accepted}件 / GA4 0件`
+      text: `問い合わせ　受付${inquiries.accepted}件 / GA4 0件（${shortDay(inquiries.range!.start)}〜${shortDay(inquiries.range!.end)}）`
     });
   }
   return warnings;

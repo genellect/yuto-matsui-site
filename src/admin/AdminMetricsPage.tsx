@@ -5,12 +5,14 @@ import {
   ADMIN_METRICS_ENDPOINT,
   MEASUREMENT_FIXED_ON,
   addDays,
+  attributes,
   sites,
   stages,
   visitors,
   warningsFor,
   type AdminMetrics,
   type AdminMetricsError,
+  type Attribute,
   type CountryScope,
   type PeriodDays,
   type Site,
@@ -18,6 +20,7 @@ import {
   type Trigger,
   type TriggerMetrics
 } from "./metrics";
+import { attributeLabel } from "./attribute-labels";
 import ui from "./admin.module.css";
 
 // Copy on this page is labels and values, read by one person who knows what they mean.
@@ -34,6 +37,9 @@ const errors: Record<AdminMetricsError | "offline", string> = {
 };
 
 const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
+const fullDay = (day: string) => `${day.slice(0, 4)}/${shortDay(day)}`;
+/** The year is written on both ends only where it changes. */
+const span = (start: string, end: string) => `${fullDay(start)}〜${start.slice(0, 4) === end.slice(0, 4) ? shortDay(end) : fullDay(end)}`;
 const weekLabel = (monday: string) => `${shortDay(monday)}〜${shortDay(addDays(monday, 6))}`;
 const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "±0");
 
@@ -113,6 +119,34 @@ function Threads({ silent, arrived }: { silent: ReadonlySet<string>; arrived: bo
   );
 }
 
+function Attributes({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
+  const total = metrics.sites[site.id][visitors.id].people;
+  return (
+    <div className={ui.attributes}>
+      {(Object.keys(attributes) as Attribute[]).map((attribute) => {
+        const rows = metrics.attributes[site.id][attribute];
+        const heading = `${site.id}-${attribute}`;
+        return (
+          <section key={attribute} aria-labelledby={heading}>
+            <h3 id={heading}>{attribute === "region" && metrics.country === "all" ? "国" : attributes[attribute].label}</h3>
+            {rows.length ? (
+              <ul>
+                {rows.map(({ value, people }) => (
+                  <li key={value}>
+                    <span>{attributeLabel(attribute, value)}</span>
+                    <b>{people}人</b>
+                    <i aria-hidden="true" style={{ width: `${Math.min(100, (people / Math.max(1, total)) * 100)}%` }} />
+                  </li>
+                ))}
+              </ul>
+            ) : <p className={ui.muted}>なし</p>}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
   const values = metrics.sites[site.id];
   const total = values[visitors.id];
@@ -131,7 +165,10 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
           <div><dt>前期比</dt><dd><Change metrics={total} /></dd></div>
           <div><dt>最終記録</dt><dd><LastRecord metrics={total} /></dd></div>
         </dl>
-        <Weeks metrics={total} weekStarts={metrics.weekStarts} />
+        <div className={ui.overall}>
+          <Weeks metrics={total} weekStarts={metrics.weekStarts} />
+          <p aria-hidden="true"><span>{shortDay(metrics.weekStarts[0])}</span><span>{shortDay(addDays(metrics.weekStarts.at(-1)!, 6))}</span></p>
+        </div>
       </header>
 
       {/* Roles are explicit because the phone layout replaces the table display values. */}
@@ -143,7 +180,7 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
             <th role="columnheader" scope="col">人数</th>
             <th role="columnheader" scope="col">閲覧者比</th>
             <th role="columnheader" scope="col">前期比</th>
-            <th role="columnheader" scope="col">週別</th>
+            <th role="columnheader" scope="col">週別 {shortDay(metrics.weekStarts[0])}〜{shortDay(addDays(metrics.weekStarts.at(-1)!, 6))}</th>
             <th role="columnheader" scope="col">最終記録</th>
           </tr>
         </thead>
@@ -166,6 +203,8 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
           </tbody>
         ))}
       </table>
+
+      <Attributes site={site} metrics={metrics} />
 
       <details className={ui.weekly}>
         <summary>週別データ</summary>
@@ -253,13 +292,14 @@ export function AdminMetricsPage({ sample }: { sample?: AdminMetrics }) {
         <div className={ui.shell}>
           <div className={ui.intro}>
             <h1 id="admin-title">Analytics</h1>
-            <p className={ui.period}>
-              {shown ? <>{shortDay(shown.current.start)}〜{shortDay(shown.current.end)}　<wbr /><span>前期 {shortDay(shown.previous.start)}〜{shortDay(shown.previous.end)}</span></> : null}
-            </p>
+            <dl className={ui.period}>
+              <div><dt>集計期間</dt><dd>{shown ? span(shown.current.start, shown.current.end) : "–"}</dd></div>
+              <div><dt>前期</dt><dd>{shown ? span(shown.previous.start, shown.previous.end) : "–"}</dd></div>
+            </dl>
             {mixed ? <p className={ui.note}>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
             {shown?.thresholded ? <p className={ui.note}>GA4が一部の人数を非表示</p> : null}
             <div className={ui.controls}>
-              <Choice legend="期間" name="days" options={[[28, "28日"], [90, "90日"]] as const} value={days} onChange={setDays} />
+              <Choice legend="期間" name="days" options={[[28, "直近28日"], [90, "直近90日"]] as const} value={days} onChange={setDays} />
               <Choice legend="対象" name="country" options={[["jp", "国内"], ["all", "全世界"]] as const} value={country} onChange={setCountry} />
             </div>
           </div>
@@ -283,9 +323,7 @@ export function AdminMetricsPage({ sample }: { sample?: AdminMetrics }) {
               <div role={error ? "alert" : "status"}><h2>{loading && shown ? "読み込み中" : outcome}</h2></div>
               {error ? <button type="button" onClick={() => window.location.reload()}>{error === "signed_out" ? "再ログイン" : "再読み込み"}</button> : null}
               {warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
-              {shown ? shown.inquiries === null ? <p>問い合わせ　受付件数の取得エラー</p>
-                : shown.inquiries.range && !silent.has("inquiries") ? <p>問い合わせ　<wbr /><span>受付{shown.inquiries.accepted}件 / GA4 {shown.inquiries.recorded}件</span><wbr /> <span>{shortDay(shown.inquiries.range.start)}〜{shortDay(shown.inquiries.range.end)}</span></p>
-                  : null : null}
+              {shown?.inquiries === null ? <p>問い合わせ　受付件数の取得エラー</p> : null}
             </div>
           </div>
           {sample ? <p className={ui.sample}>見本データ</p> : null}
