@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { trackEvent } from "../shared/analytics/track-event";
 import { contactCopy as copy } from "./copy";
 import {
   CONTACT_ENDPOINT,
@@ -193,6 +194,7 @@ export function ContactForm() {
     setNotice("");
     setServerErrors({});
     let outcome: Notice = "failure";
+    const website = honeypotRef.current?.value ?? "";
     try {
       const response = await fetch(CONTACT_ENDPOINT, {
         method: "POST",
@@ -201,11 +203,13 @@ export function ContactForm() {
           ...submission,
           requestId: crypto.randomUUID(),
           turnstileToken: token,
-          website: honeypotRef.current?.value ?? ""
+          website
         })
       });
       const result = await readResult(response);
       if (response.ok && result.ok === true) {
+        // A filled honeypot is stored as spam, so it is not counted as an inquiry.
+        if (!website) trackEvent("contact_submit");
         setReceipt(submission);
         setStatus("success");
         return;

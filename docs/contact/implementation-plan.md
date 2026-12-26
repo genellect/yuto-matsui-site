@@ -57,7 +57,7 @@ yuto-matsui.com (既存Pages: yuto-matsui-site)
 
 - `src/app/(contact)/contact/` を新しいroot layoutにする。metadataはContact専用にする。本番のCOMPASS Contactは継承CSS 9本の上に作られているため、見た目を本番と同じに保つよう、JPと同じ9本を同じ順序で読み込む（このrepoの `src/inherited/styles/` はCOMPASSの同名ファイルとSHA-256が一致することを確認済み）。
 - metadata: title・descriptionは§4.3のとおり。canonical `https://yuto-matsui.com/contact/`、`robots: { index: false, follow: true }`（COMPASS Contactと同じ公開方針）、sitemapには追加しない。
-- 解析：JPと同じGA4 measurement IDでpage viewだけを送る（D4）。フォームの内容・入力イベントは送らない。
+- 解析：JPと同じGA4 measurement IDでpage viewを送る（D4）。受付の完了は `contact_submit` として送る（オーナーの指示、2026-12-26、[送るイベント](../analytics-url.md#送るイベント)）。フォームの内容・入力イベントは送らない。
 
 ### 4.2 移植するファイルと変更点
 
@@ -282,7 +282,7 @@ Cloudflare FreeのWAF rate limiting ruleを1本使い、条件はURI Pathが `/a
 | D1 | 右の部屋の札（`会議室`） | 消す。COMPASSの文字だけを消すと、2つ目の行き先があるように見えるため。右の部屋は背景として残す |
 | D2 | COMPASS Contactへの案内 | 置かない。画面・metadata・aria属性のどこにもCOMPASSへの分岐や案内を出さない |
 | D3 | 本文の上限 | 1000文字。COMPASSのserver上限と同じで、宛先prefixがなくなった分を戻す |
-| D4 | ContactでのGA4 | JPと同じIDでpage viewだけを送る。フォームの内容・入力イベントは送らない |
+| D4 | ContactでのGA4 | JPと同じIDでpage viewと、受付完了の `contact_submit`（2026-12-26に追加）を送る。フォームの内容・入力イベントは送らない |
 
 ## 14. 実装状況（2026-11-17）
 
