@@ -21,7 +21,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck && npm run build && npm run verify
-      - run: node --test tests/deployment-readiness.test.mjs tests/contact-function.test.ts tests/admin-metrics.test.ts
+      - run: node --test tests/deployment-readiness.test.mjs tests/contact-function.test.ts tests/admin-metrics.test.ts tests/admin-function.test.ts
 
   # Decides how much of the browser suite a change needs. A pull request that touches only
   # Markdown documents or agent settings runs no browser tests; one that touches only Contact
@@ -47,7 +47,7 @@ jobs:
             # Root-level and docs/ Markdown, agent settings and the PR template never reach the site.
             docs_only='^([^/]+\.md|docs/.+\.md|\.claude/.+|\.github/pull_request_template\.md)$'
             if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -vqE "$docs_only"; then e2e=false; fi
-            contact_only='^(src/contact/|src/app/\(contact\)/|functions/|tests/e2e/contact\.spec\.ts$|tests/contact-function\.test\.ts$|docs/contact/)'
+            contact_only='^(src/contact/|src/app/\(contact\)/|functions/api/|tests/e2e/contact\.spec\.ts$|tests/contact-function\.test\.ts$|docs/contact/)'
             if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -vqE "$contact_only"; then full=0; fi
           fi
           if [ "$full" = 1 ]; then

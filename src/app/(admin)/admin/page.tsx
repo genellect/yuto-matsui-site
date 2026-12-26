@@ -9,9 +9,7 @@ const isPreview = Boolean(process.env.CF_PAGES_BRANCH) && process.env.CF_PAGES_B
 export default function AdminPage() {
   return (
     <div id="admin-top">
-      <ContactHeader page="admin" />
-      <AdminMetricsPage clientId={ADMIN_GOOGLE_CLIENT_ID} sample={isPreview ? sampleMetrics(new Date()) : undefined} />
-      <ContactFooter page="admin" />
+      <AdminMetricsPage clientId={ADMIN_GOOGLE_CLIENT_ID} sample={isPreview ? sampleMetrics(new Date()) : undefined} header={<ContactHeader page="admin" />} footer={<ContactFooter page="admin" />} />
     </div>
   );
 }

@@ -6,47 +6,58 @@ import { inventedVisits } from '../support/admin-visits';
 import { answerFrom, type Visit } from '../support/fake-ga4';
 import { expect, test } from '../support/responsive-fixture';
 
-// Google's sign-in and GA4 are stand-ins answering from invented visits; nothing reaches Google.
-const reportsUrl = 'https://analyticsdata.googleapis.com/**';
+// Google's sign-in and the Function are stand-ins answering from invented visits; nothing reaches Google.
 const visits = inventedVisits(new Date());
 const expected = (scope: CountryScope, from: Visit[] = visits) => collect(async requests => requests.map(answerFrom(from)) as Report[], new Date(), scope);
 const savedKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')).length);
 
-/** Google's script, reduced to what the page uses. `answer` is what the pop-up ends with. */
-const signInScript = (answer: string) => `window.google = { accounts: { oauth2: {
-  initTokenClient(options) { return { requestAccessToken() { window.__asked = [options.client_id, options.scope]; setTimeout(() => { ${answer} }, 20); } }; },
-  hasGrantedAllScopes: (answer, scope) => (answer.scope || '').includes(scope),
-  revoke(token) { window.__revoked = token; }
+/** Google's script, reduced to what the page uses: it draws a button and answers with who signed in. */
+const signInScript = `window.google = { accounts: { id: {
+  initialize(options) { window.__options = options; },
+  renderButton(parent) { parent.innerHTML = '<button type="button">Google でログイン</button>'; parent.firstChild.onclick = () => window.__options.callback({ credential: 'who-i-am' }); }
 } } };`;
-const granted = "options.callback({ access_token: 'test-token', expires_in: 3599, scope: options.scope })";
 
 type Answer = (requests: unknown[]) => { status?: number; body: unknown };
 const from = (list: Visit[]): Answer => requests => ({ body: { reports: requests.map(answerFrom(list)) } });
+const refusal = (status: number, error: string, detail = ''): Answer => () => ({ status, body: { error, detail } });
 
-async function open(page: Page, { answer = from(visits), popup = granted }: { answer?: Answer; popup?: string } = {}) {
-  const ga4 = { answer, calls: 0 };
-  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: signInScript(popup) }));
-  // The build carries the real client ID, or none before it exists; the tests bring their own.
-  await page.route('**/admin/', async route => {
-    const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replace(/clientId\\":\\"[^"\\]*\\"/, 'clientId\\":\\"test.apps.googleusercontent.com\\"') });
-  });
-  await page.route(reportsUrl, route => {
-    ga4.calls += 1;
-    expect(route.request().headers().authorization).toBe('Bearer test-token');
-    const { status = 200, body } = ga4.answer(route.request().postDataJSON().requests);
-    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+async function open(page: Page, { answer = from(visits) }: { answer?: Answer } = {}) {
+  const server = { answer, signIn: null as ReturnType<Answer> | null, session: false, calls: 0, hold: null as Promise<void> | null };
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: signInScript }));
+  await page.route('**/admin/api', async route => {
+    const request = route.request();
+    const { credential, requests } = request.postDataJSON() ?? {};
+    let reply: ReturnType<Answer> = { body: {} };
+    if (request.method() === 'DELETE') server.session = false;
+    else if (credential) {
+      expect(credential).toBe('who-i-am');
+      if (server.signIn) reply = server.signIn;
+      else server.session = true;
+    } else if (!server.session) reply = refusal(401, 'signed_out')([]);
+    else {
+      server.calls += 1;
+      await server.hold;
+      reply = server.answer(requests);
+    }
+    await route.fulfill({ status: reply.status ?? 200, contentType: 'application/json', body: JSON.stringify(reply.body) });
   });
   await page.goto('/admin/');
-  return ga4;
+  return server;
 }
 const main = (page: Page) => page.getByRole('main');
-const enter = (page: Page) => main(page).getByRole('button', { name: 'Googleでログイン' }).click();
+const enter = (page: Page) => main(page).getByRole('button', { name: 'Google でログイン' }).click();
 async function openSignedIn(page: Page, options?: Parameters<typeof open>[1]) {
-  const ga4 = await open(page, options);
+  const server = await open(page, options);
   await enter(page);
   await expect.poll(() => savedKeys(page)).toBe(2);
-  return ga4;
+  return server;
+}
+/** Nothing but the door: no header, no names of sites, no numbers, in sight or in storage. */
+async function expectDoor(page: Page) {
+  await expect(main(page).getByRole('button', { name: 'Google でログイン' })).toBeVisible();
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('heading')).toHaveText(['Admin']);
+  expect(await savedKeys(page)).toBe(0);
 }
 
 const layouts = [
@@ -79,26 +90,28 @@ for (const { name, viewport } of layouts) {
   });
 }
 
-test('before signing in the page shows no numbers and asks GA4 for nothing; it is not measured or indexed', async ({ page }) => {
+test('before signing in the page is a name and a button, and asks GA4 for nothing; it is not measured or indexed', async ({ page }) => {
   const tags: string[] = [];
   page.on('request', request => { if (/googletagmanager|google-analytics/.test(new URL(request.url()).hostname)) tags.push(request.url()); });
-  const ga4 = await open(page);
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  const server = await open(page);
+  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
+  await expect(page.locator('body')).toHaveText(/^\s*Admin\s*Google でログイン\s*$/, { useInnerText: true });
+  await expect(page.getByRole('link')).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.getByText('見本データ')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'COMPASS' })).toHaveCount(0);
-  expect(ga4.calls).toBe(0);
+  expect(server.calls).toBe(0);
   expect(tags).toEqual([]);
   await enter(page);
   await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
-  // Read-only access to Analytics is all that is asked for.
-  expect(await page.evaluate(() => (window as any).__asked)).toEqual(['test.apps.googleusercontent.com', 'https://www.googleapis.com/auth/analytics.readonly']);
+  // Google is asked who it is and for no permission, so it has nothing to warn about.
+  expect(await page.evaluate(() => Object.keys((window as any).__options).sort())).toEqual(['callback', 'client_id']);
 });
 
 test('every period is on the page at once, and switching asks GA4 for nothing', async ({ page }) => {
-  const ga4 = await openSignedIn(page);
+  const server = await openSignedIn(page);
   const [japan, world] = await Promise.all([expected('jp'), expected('all')]);
-  const calls = ga4.calls;
+  const calls = server.calls;
   const visitors = page.getByRole('group', { name: 'COMPASSの閲覧者' });
   const texts = (numbers: AdminMetrics) => periodIds.map(id => `${periods[id].label}${numbers.sites.compass.visitors.people[id]}人`);
   await expect(visitors.getByRole('button')).toHaveText(texts(japan));
@@ -113,7 +126,7 @@ test('every period is on the page at once, and switching asks GA4 for nothing', 
   await page.getByRole('radio', { name: '全世界' }).check();
   expect(texts(world)).not.toEqual(texts(japan));
   await expect(visitors.getByRole('button')).toHaveText(texts(world));
-  expect(ga4.calls).toBe(calls);
+  expect(server.calls).toBe(calls);
 });
 
 test('the period switch stays in reach at the end of the page', async ({ page }) => {
@@ -127,25 +140,20 @@ test('the period switch stays in reach at the end of the page', async ({ page })
   }
 });
 
-test('the next visit opens with the last numbers, and refreshes them on request', async ({ page }) => {
-  const ga4 = await openSignedIn(page);
+test('the next visit opens with the last numbers and refreshes them by itself', async ({ page }) => {
+  const server = await openSignedIn(page);
   const month = page.getByRole('group', { name: 'yuto-matsui.comの閲覧者' }).getByRole('button', { name: /^30日/ });
   const before = `30日${(await expected('jp')).sites.portfolio.visitors.people.d30}人`;
   await expect(month).toHaveText(before);
-  // The tab was closed: the token is gone, the numbers are not.
-  await page.evaluate(() => sessionStorage.clear());
-  const more: Visit[] = [...visits, ...Array.from({ length: 50 }, (_, index) => ({ ...visits[0], day: visits[0].day, person: `new-${index}`, country: 'Japan' }))];
-  ga4.answer = from(more);
-  const calls = ga4.calls;
+  const more: Visit[] = [...visits, ...Array.from({ length: 50 }, (_, index) => ({ ...visits[0], person: `new-${index}`, country: 'Japan' }))];
+  let release = () => {};
+  server.hold = new Promise(resolve => { release = resolve; });
+  server.answer = from(more);
   await page.reload();
   await expect(month).toHaveText(before);
-  expect(ga4.calls).toBe(calls);
-  await main(page).getByRole('button', { name: '更新' }).click();
+  await expect(main(page).getByText('更新中')).toBeVisible();
+  release();
   await expect(month).toHaveText(`30日${(await expected('jp', more)).sites.portfolio.visitors.people.d30}人`);
-  // Within the hour a reload refreshes by itself.
-  const again = ga4.calls;
-  await page.reload();
-  await expect.poll(() => ga4.calls).toBeGreaterThan(again);
 });
 
 test('a site without records is reported', async ({ page }) => {
@@ -154,70 +162,70 @@ test('a site without records is reported', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Analytics', exact: true })).toContainText('COMPASS　記録なし');
 });
 
-test('an account without access to the property keeps no numbers; signing out removes them too', async ({ page }) => {
-  const ga4 = await openSignedIn(page);
-  ga4.answer = () => ({ status: 403, body: { error: { status: 'PERMISSION_DENIED' } } });
+test('the numbers go with the session: signing out and an ended session leave only the door', async ({ page }) => {
+  const server = await openSignedIn(page);
+  await main(page).getByRole('button', { name: 'ログアウト' }).click();
+  await expectDoor(page);
+  await expect.poll(() => server.session).toBe(false);
   await page.reload();
-  await expect(main(page).getByRole('alert')).toContainText('GA4の閲覧権限なし');
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
-  expect(await savedKeys(page)).toBe(0);
+  await expectDoor(page);
 
-  ga4.answer = from(visits);
   await enter(page);
   await expect.poll(() => savedKeys(page)).toBe(2);
-  await main(page).getByRole('button', { name: 'ログアウト' }).click();
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
-  expect(await savedKeys(page)).toBe(0);
-  expect(await page.evaluate(() => [(window as any).__revoked, sessionStorage.length])).toEqual(['test-token', 0]);
-});
-
-test('refusing the permission at sign-in removes the numbers kept from before', async ({ page }) => {
-  await openSignedIn(page);
-  await page.evaluate(() => sessionStorage.clear());
-  await page.unroute('https://accounts.google.com/gsi/client');
-  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: signInScript("options.callback({ access_token: 'test-token', expires_in: 3599, scope: '' })") }));
+  server.session = false;
   await page.reload();
-  await main(page).getByRole('button', { name: '更新' }).click();
-  await expect(main(page).getByRole('alert')).toContainText('GA4の閲覧権限なし');
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
-  expect(await savedKeys(page)).toBe(0);
+  await expectDoor(page);
 });
 
 test('numbers that arrive after signing out are dropped', async ({ page }) => {
-  await openSignedIn(page);
-  // The reload refreshes by itself; its answers are held until after the sign-out.
+  const server = await openSignedIn(page);
   let release = () => {};
-  const held = new Promise<void>(resolve => { release = resolve; });
-  let answered = 0;
-  await page.unroute(reportsUrl);
-  await page.route(reportsUrl, async route => {
-    await held;
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(from(visits)(route.request().postDataJSON().requests).body) });
-    answered += 1;
-  });
+  server.hold = new Promise(resolve => { release = resolve; });
   await page.reload();
   await expect(main(page).getByText('更新中')).toBeVisible();
   await main(page).getByRole('button', { name: 'ログアウト' }).click();
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
+  await expectDoor(page);
   release();
-  await expect.poll(() => answered).toBeGreaterThanOrEqual(8);
-  await page.waitForTimeout(500);
-  await expect(page.getByRole('heading', { name: '未ログイン' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
-  expect(await savedKeys(page)).toBe(0);
+  await page.waitForTimeout(800);
+  await expectDoor(page);
 });
 
-for (const [name, popup, text] of [
-  ['closed', "options.error_callback({ type: 'popup_closed' })", 'ログインの中止'],
-  ['blocked', "options.error_callback({ type: 'popup_failed_to_open' })", 'ポップアップのブロック'],
-  ['finished without the permission', "options.callback({ access_token: 'test-token', expires_in: 3599, scope: '' })", 'GA4の閲覧権限なし'],
-] as const) test(`a sign-in window that was ${name} can be tried again`, async ({ page }) => {
-  const ga4 = await open(page, { popup });
+test('a failed refresh keeps the last numbers and can be repeated', async ({ page }) => {
+  const server = await openSignedIn(page);
+  server.answer = refusal(502, 'ga4_permission', '403 PERMISSION_DENIED');
+  await page.reload();
+  await expect(main(page).getByRole('alert')).toHaveText('GA4の閲覧権限なし403 PERMISSION_DENIED');
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+  server.answer = from(visits);
+  await main(page).getByRole('button', { name: '更新' }).click();
+  await expect(main(page).getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '計測中' })).toBeVisible();
+});
+
+test('a failure before any number shows its reason, and can be repeated', async ({ page }) => {
+  const server = await open(page, { answer: refusal(502, 'ga4_key', '400 invalid_grant') });
   await enter(page);
-  await expect(main(page).getByRole('alert')).toContainText(text);
-  await expect(main(page).getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
-  expect(ga4.calls).toBe(0);
+  await expect(main(page).getByRole('alert')).toHaveText('GA4の鍵が無効400 invalid_grant');
+  server.answer = from(visits);
+  await main(page).getByRole('button', { name: '更新' }).click();
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+});
+
+test('a refused sign-in shows its reason and can be tried again', async ({ page }) => {
+  const server = await open(page);
+  server.signIn = refusal(403, 'not_allowed')([]);
+  await enter(page);
+  await expect(main(page).getByRole('alert')).toHaveText('許可されていないアカウント');
+  server.signIn = null;
+  await enter(page);
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+});
+
+test('without Google\'s script the page says what is missing', async ({ page }) => {
+  await page.route('**/admin/api', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"signed_out"}' }));
+  await page.route('https://accounts.google.com/**', route => route.abort());
+  await page.goto('/admin/');
+  await expect(main(page).getByRole('alert')).toHaveText('接続エラーaccounts.google.com');
 });
 
 test('every outside link of the portfolio is counted by one of its triggers', async ({ page }) => {

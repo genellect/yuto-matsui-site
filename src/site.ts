@@ -14,7 +14,7 @@ export const COMPASS_ORIGIN = site.compassOrigin;
 export const COMPASS_PARENT_GA_MEASUREMENT_ID = site.gaMeasurementId;
 
 /**
- * Google OAuth client of the admin page (docs/admin/metrics.md). Public by design: Google accepts it
- * only from https://yuto-matsui.com, and GA4 answers only to accounts that can view the property.
+ * Google OAuth client of the admin page (docs/admin/metrics.md), used only to sign in. Public by
+ * design: Google accepts it only from https://yuto-matsui.com, and only the owner gets a session.
  */
 export const ADMIN_GOOGLE_CLIENT_ID = "397368163634-1udhk3vkha3o7tqrf0dk06i2316go7qm.apps.googleusercontent.com";

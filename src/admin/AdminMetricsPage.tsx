@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
   MEASUREMENT_FIXED_ON,
   addDays,
@@ -24,16 +24,17 @@ import {
 } from "./metrics";
 import { attributeLabel } from "./attribute-labels";
 import { collect } from "./collect";
-import { GoogleError, currentToken, forgetToken, prepareSignIn, runReports, signIn, signOut, type GoogleErrorCode } from "./google";
+import { AdminError, closeSession, drawSignIn, openSession, runReports, type AdminErrorCode } from "./client";
 import ui from "./admin.module.css";
 
 // Copy on this page is labels and values, read by one person who knows what they mean.
 // Explanations belong in docs/admin/metrics.md, which lists these errors with their fixes.
-const errors: Record<GoogleErrorCode, string> = {
-  not_configured: "Google クライアントID 未設定",
-  popup: "ポップアップのブロック",
-  cancelled: "ログインの中止",
+const errors: Record<AdminErrorCode, string> = {
+  not_configured: "サーバーの設定が未登録",
+  sign_in: "ログインの失敗",
+  not_allowed: "許可されていないアカウント",
   signed_out: "ログインの期限切れ",
+  ga4_key: "GA4の鍵が無効",
   ga4_permission: "GA4の閲覧権限なし",
   ga4_disabled: "Google Analytics Data API が無効",
   ga4_busy: "GA4の利用上限",
@@ -49,7 +50,7 @@ const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-
 
 /** The last answers, kept in this browser so that the page opens with numbers on it. */
 const saved = {
-  key: (country: CountryScope) => `admin-metrics-3-${country}`,
+  key: (country: CountryScope) => `admin-metrics-4-${country}`,
   read(country: CountryScope): Loaded | undefined {
     try { return JSON.parse(localStorage.getItem(saved.key(country)) ?? "null") ?? undefined; } catch { return undefined; }
   },
@@ -284,15 +285,21 @@ function Choice<Value extends string>({ legend, name, options, value, onChange }
 
 const time = new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function AdminMetricsPage({ clientId, sample }: { clientId: string; sample?: AdminMetrics }) {
+function SignIn({ clientId, onCredential, onProblem }: { clientId: string; onCredential: (credential: string) => void; onProblem: (problem: AdminError) => void }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    drawSignIn(place.current!, clientId, onCredential).catch(onProblem);
+  }, [clientId, onCredential, onProblem]);
+  return <div ref={place} className={ui.signIn} />;
+}
+
+export function AdminMetricsPage({ clientId, sample, header, footer }: { clientId: string; sample?: AdminMetrics; header: ReactNode; footer: ReactNode }) {
   const [period, setPeriod] = useState<Period>("d30");
   const [country, setCountry] = useState<CountryScope>("jp");
   const [loaded, setLoaded] = useState<Partial<Record<CountryScope, Loaded>>>({});
-  const [error, setError] = useState<GoogleErrorCode | null>(null);
+  const [error, setError] = useState<{ code: AdminErrorCode; detail: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
-  // False until the browser's own storage has been read, so that nothing flashes.
-  const [ready, setReady] = useState(Boolean(sample));
+  const [signedOut, setSignedOut] = useState(false);
   const started = useRef(false);
   /** Counts loads and sign-outs, so that answers to an earlier one are dropped. */
   const turn = useRef(0);
@@ -300,60 +307,71 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
   const forget = useCallback(() => {
     saved.clear();
     setLoaded({});
+    setSignedOut(true);
   }, []);
 
-  /** Shows what went wrong while signing in or loading, and drops what the account may no longer have. */
-  const stopWith = useCallback((problem: unknown) => {
-    const code = problem instanceof GoogleError ? problem.code : "ga4";
-    if (code === "signed_out" || code === "ga4_permission") { forgetToken(); setSignedIn(false); }
-    // An account that may not read GA4 must not keep its numbers either.
-    if (code === "ga4_permission") forget();
-    setError(code);
-  }, [forget]);
-
-  const load = useCallback(async (token: string) => {
+  const load = useCallback(async () => {
     const mine = ++turn.current;
-    setSignedIn(true);
     setLoading(true);
     setError(null);
     try {
       // Japan first: it is what the page opens with. The rest follows without being asked for.
       for (const scope of ["jp", "all"] as const) {
-        const answer = { metrics: await collect((requests) => runReports(token, requests), new Date(), scope), at: Date.now() };
+        const answer = { metrics: await collect(runReports, new Date(), scope), at: Date.now() };
         if (turn.current !== mine) return;
         saved.write(scope, answer);
         setLoaded((current) => ({ ...current, [scope]: answer }));
       }
     } catch (problem) {
-      if (turn.current === mine) stopWith(problem);
+      if (turn.current !== mine) return;
+      const { code, detail } = problem instanceof AdminError ? problem : { code: "ga4" as const, detail: String(problem) };
+      // Without a session the sign-in button says it all. The numbers go with the session.
+      if (code === "signed_out") forget();
+      else setError({ code, detail });
     } finally {
       if (turn.current === mine) setLoading(false);
     }
-  }, [stopWith]);
+  }, [forget]);
 
-  const enter = () => {
+  const enter = useCallback(async (credential: string) => {
+    setLoading(true);
     setError(null);
-    signIn(clientId).then(load, stopWith);
-  };
+    try {
+      await openSession(credential);
+      setSignedOut(false);
+    } catch (problem) {
+      setLoading(false);
+      return setError(problem instanceof AdminError ? problem : { code: "sign_in", detail: String(problem) });
+    }
+    await load();
+  }, [load]);
+
   const leave = () => {
     turn.current += 1;
     setLoading(false);
-    signOut();
-    setSignedIn(false);
     setError(null);
     forget();
+    closeSession().catch(({ code, detail }: AdminError) => setError({ code, detail }));
   };
 
   useEffect(() => {
     if (sample || started.current) return;
     started.current = true;
-    prepareSignIn();
     const [jp, all] = [saved.read("jp"), saved.read("all")];
     setLoaded({ ...(jp ? { jp } : {}), ...(all ? { all } : {}) });
-    setReady(true);
-    const token = currentToken();
-    if (token) void load(token);
+    void load();
   }, [load, sample]);
+
+  // Before signing in there is nothing to tell, so the page is a door and no more.
+  if (!sample && !loaded.jp && !loaded.all) return (
+    <main id="main" className={`${ui.page} ${ui.gate}`}>
+      <h1>Admin</h1>
+      {error ? <div role="alert"><p>{errors[error.code]}</p>{error.detail ? <code>{error.detail}</code> : null}</div> : null}
+      {loading ? <p role="status">読み込み中</p> : null}
+      {signedOut && !loading ? <SignIn clientId={clientId} onCredential={enter} onProblem={setError} /> : null}
+      {error && !signedOut && !loading ? <button type="button" className={ui.cta} onClick={load}>更新</button> : null}
+    </main>
+  );
 
   const current = sample ? { metrics: { ...sample, country }, at: 0 } : loaded[country];
   const metrics = current?.metrics;
@@ -361,8 +379,10 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
   const warnings = japan ? warningsFor(japan) : [];
   const silent = new Set(warnings.map(({ id }) => id));
   const range = metrics ? rangeOf(period, metrics.today, metrics.firstDay) : undefined;
-  const outcome = error ? errors[error] : metrics ? (warnings.length ? "要確認" : "計測中") : loading || !ready ? "読み込み中" : signedIn ? "データなし" : "未ログイン";
+  const outcome = error ? errors[error.code] : metrics ? (warnings.length ? "要確認" : "計測中") : loading ? "読み込み中" : "データなし";
   return (
+    <>
+    {header}
     <main id="main" className={ui.page}>
       <div className={ui.bar}>
         <div className={ui.shell}>
@@ -383,7 +403,7 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
               {range && range.current.start <= MEASUREMENT_FIXED_ON ? <p>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
               {metrics?.thresholded ? <p>GA4が一部の人数を非表示</p> : null}
               {current?.at ? <p>{time.format(current.at)} 更新</p> : null}
-              {ready && !sample && (signedIn || metrics) ? <button type="button" onClick={leave}>ログアウト</button> : null}
+              {!sample ? <button type="button" onClick={leave}>ログアウト</button> : null}
             </div>
           </div>
 
@@ -400,9 +420,9 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
             </ul>
             <Threads key={metrics ? "arrived" : "waiting"} silent={silent} arrived={Boolean(metrics)} />
             <div className={ui.outcome} data-tone={error || warnings.length ? "attention" : undefined}>
-              <div role={error ? "alert" : "status"}><h2>{outcome}</h2></div>
+              <div role={error ? "alert" : "status"}><h2>{outcome}</h2>{error?.detail ? <code>{error.detail}</code> : null}</div>
               {loading && metrics ? <p>更新中</p> : null}
-              {ready && !loading && !sample && (!signedIn || error) ? <button type="button" onClick={enter}>{metrics && !error ? "更新" : "Googleでログイン"}</button> : null}
+              {error && !loading ? <button type="button" className={ui.cta} onClick={load}>更新</button> : null}
               {!error && warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
             </div>
           </div>
@@ -412,5 +432,7 @@ export function AdminMetricsPage({ clientId, sample }: { clientId: string; sampl
 
       {metrics ? sites.map((site) => <SiteSection key={site.id} site={site} metrics={metrics} period={period} onPeriod={setPeriod} />) : null}
     </main>
+    {footer}
+    </>
   );
 }

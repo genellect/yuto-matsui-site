@@ -18,7 +18,7 @@ import {
 } from "./metrics.ts";
 
 // Turns GA4 Data API reports into the numbers of the admin page. Where the reports come from is
-// the caller's business (src/admin/google.ts in the browser, a stand-in under test).
+// the caller's business (src/admin/client.ts in the browser, a stand-in under test).
 
 type Row = { dimensionValues?: { value: string }[]; metricValues: { value: string }[] };
 export type Report = { rows?: Row[]; metadata?: { subjectToThresholding?: boolean } };
