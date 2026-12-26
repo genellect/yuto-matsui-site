@@ -1,7 +1,7 @@
 import { afterEach, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { onRequest, type AdminEnv, type InquiryCounts } from "../functions/admin/api/metrics.ts";
-import { isoWeekKey, periodsFor, sites, todayInTokyo, warningsFor, weekStartsFor, type AdminMetrics } from "../src/admin/metrics.ts";
+import { lastRecorded, rangeOf, sites, todayInTokyo, warningsFor, type AdminMetrics } from "../src/admin/metrics.ts";
 
 // Google, Cloudflare Access and D1 are all stand-ins; keys are generated for each run.
 const TEAM = "owner-test.cloudflareaccess.com";
@@ -94,77 +94,129 @@ describe("who may read the numbers", () => {
   test("only GET", async () => assert.equal((await get(await token(), "", "POST")).status, 405));
 });
 
-describe("the numbers", () => {
-  const eventOf = (request: any) => request.dimensionFilter.andGroup.expressions.find((item: any) => item.filter?.fieldName === "eventName").filter.stringFilter.value;
-  const has = (request: any, text: string) => JSON.stringify(request.dimensionFilter).includes(text);
-  const row = (value: number, dimension?: string) => ({ metricValues: [{ value: String(value) }], ...(dimension ? { dimensionValues: [{ value: dimension }] } : {}) });
+/** People as GA4 would hold them: who, where, what, when. Reports are answered from this list. */
+type Visit = { host: string; event: string; day: string; person: string; path?: string; link?: string; country?: string; region?: string };
+function answerFrom(visits: Visit[]) {
+  const field: Record<string, (visit: Visit) => string> = {
+    hostName: (visit) => visit.host, eventName: (visit) => visit.event, pagePath: (visit) => visit.path ?? "/", linkUrl: (visit) => visit.link ?? "",
+    country: (visit) => visit.country ?? "Japan", region: (visit) => visit.region ?? "(not set)", date: (visit) => visit.day.replaceAll("-", "")
+  };
+  const matches = (expression: any, visit: Visit): boolean => {
+    if (expression.andGroup) return expression.andGroup.expressions.every((item: any) => matches(item, visit));
+    if (expression.orGroup) return expression.orGroup.expressions.some((item: any) => matches(item, visit));
+    const { fieldName, inListFilter, stringFilter } = expression.filter;
+    const value = field[fieldName](visit);
+    return inListFilter ? inListFilter.values.includes(value) : value.startsWith(stringFilter.value);
+  };
+  return (request: any) => {
+    const rows = new Map<string, Set<string>>();
+    let events = 0;
+    for (const range of request.dateRanges) for (const visit of visits) {
+      if (visit.day < range.startDate || visit.day > range.endDate || !matches(request.dimensionFilter, visit)) continue;
+      events += 1;
+      const values = (request.dimensions ?? []).map(({ name }: { name: string }) => (field[name] ?? (() => "(not set)"))(visit));
+      const name = JSON.stringify(request.dateRanges.length > 1 ? [...values, range.name] : values);
+      rows.set(name, (rows.get(name) ?? new Set()).add(visit.person));
+    }
+    if (request.metrics[0].name === "eventCount") return events ? { rows: [{ metricValues: [{ value: String(events) }] }] } : {};
+    return { rows: [...rows].map(([name, persons]) => ({ dimensionValues: JSON.parse(name).map((value: string) => ({ value })), metricValues: [{ value: String(persons.size) }] })) };
+  };
+}
 
-  test("each trigger is its own report, placed where the page reads it", async () => {
-    answer = (request) => {
-      if (eventOf(request) !== "demo_step_click") return {};
-      assert(has(request, '"pagePath"') && has(request, '"/demo"'));
-      if (request.dimensions?.[0].name === "isoYearIsoWeek") return { rows: [row(4, "202702")] };
-      if (request.dimensions?.[0].name === "date") return { rows: [row(9, "20270118")] };
-      return { rows: [row(7, "current"), row(3, "previous")] };
-    };
-    const response = await get(await token());
+describe("the numbers", () => {
+  const load = async (visits: Visit[], query = "") => {
+    answer = answerFrom(visits);
+    const response = await get(await token(), query);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
-    const metrics = await response.json() as AdminMetrics;
-    assert.deepEqual(metrics.current, { start: "2026-12-23", end: "2027-01-19" });
-    assert.deepEqual(metrics.previous, { start: "2026-11-25", end: "2026-12-22" });
-    const use = metrics.sites.cytellect["demo-use"];
-    assert.equal(use.people, 7);
-    assert.equal(use.previousPeople, 3);
-    assert.equal(use.lastRecorded, "2027-01-18");
-    assert.equal(use.weeks.at(-1), 4);
-    assert.equal(metrics.weekStarts.at(-1), "2027-01-11");
-    assert.deepEqual(metrics.sites.cytellect["demo-open"], { people: 0, previousPeople: 0, weeks: Array(12).fill(0), lastRecorded: null });
-    assert(batches.every((batch) => batch.length <= 5));
+    return await response.json() as AdminMetrics;
+  };
+  const app = { host: "cytellect.app" };
+
+  test("one answer holds every period, each counting a person once", async () => {
+    const view = (person: string, day: string) => ({ host: "yuto-matsui.com", event: "page_view", person, day });
+    const metrics = await load([view("a", "2027-01-19"), view("a", "2027-01-15"), view("b", "2027-01-18"), view("c", "2027-01-05"), view("d", "2026-11-10"), view("e", "2026-09-01"), view("today", "2027-01-20")]);
+    const { people, previous, daily } = metrics.sites.portfolio.visitors;
+    assert.deepEqual(people, { d1: 1, d7: 2, d30: 3, d90: 4, all: 5 });
+    assert.deepEqual(previous, { d1: 1, d7: 0, d30: 0, d90: 1, all: null });
+    assert.equal(metrics.firstDay, "2026-09-01");
+    assert.equal(daily.length, 141);
+    assert.deepEqual(daily.slice(-5), [1, 0, 0, 1, 1]);
+    assert.equal(lastRecorded(metrics.sites.portfolio.visitors, metrics.firstDay), "2027-01-19");
+    assert.equal(lastRecorded(metrics.sites.compass.visitors, metrics.firstDay), null);
+  });
+
+  test("the LP's buttons into the demo are not counted as using it", async () => {
+    const metrics = await load([
+      { ...app, event: "demo_step_click", path: "/", person: "a", day: "2027-01-19" },
+      { ...app, event: "demo_step_click", path: "/demo", person: "b", day: "2027-01-19" },
+      { ...app, event: "page_view", path: "/demo", person: "b", day: "2027-01-19" },
+      { ...app, event: "page_view", path: "/demo", person: "c", day: "2027-01-19" },
+      { ...app, event: "page_view", path: "/", person: "a", day: "2027-01-19" }
+    ]);
+    const { visitors, "demo-open": open, "demo-use": use } = metrics.sites.cytellect;
+    assert.deepEqual([visitors.people.d1, open.people.d1, use.people.d1], [3, 2, 1]);
+  });
+
+  test("a person following two links of one trigger is one person", async () => {
+    const click = (link: string, person = "a") => ({ host: "yuto-matsui.com", event: "click", link, person, day: "2027-01-19" });
+    const metrics = await load([click("https://github.com/genellect"), click("https://github.com/genellect/cytellect"), click("https://github.com/other"), click("https://cytellect.app/", "b")]);
+    assert.equal(metrics.sites.portfolio.github.people.d7, 1);
+    assert.equal(metrics.sites.portfolio.cytellect.people.d7, 1);
+    assert.equal(metrics.sites.portfolio.topos.people.d7, 0);
+  });
+
+  test("Cytellect's former address counts, and Preview hosts do not", async () => {
+    const metrics = await load([
+      { host: "cytellect.vercel.app", event: "page_view", person: "old", day: "2026-10-28" }, { ...app, event: "page_view", person: "new", day: "2026-11-20" },
+      { host: "x.yuto-matsui-site.pages.dev", event: "page_view", person: "p", day: "2026-11-20" }
+    ]);
+    assert.equal(metrics.sites.cytellect.visitors.people.d90, 2);
+    assert.equal(metrics.sites.portfolio.visitors.people.all, 0);
   });
 
   test("days before an event existed are not measured, rather than zero", async () => {
-    const metrics = await (await get(await token())).json() as AdminMetrics;
-    const { previousPeople, weeks } = metrics.sites.compass.library;
-    assert.equal(previousPeople, null);
-    // The week of 21 December includes the day recording began.
-    assert.deepEqual(weeks, [...Array(8).fill(null), 0, 0, 0, 0]);
-    assert.equal(metrics.weekStarts[8], "2026-12-21");
-    assert.equal(metrics.sites.compass.scroll.previousPeople, 0);
+    const metrics = await load([{ host: "compass-official.pages.dev", event: "page_view", person: "a", day: "2026-12-20" }]);
+    const { previous, daily } = metrics.sites.compass.library;
+    assert.deepEqual(previous, { d1: 0, d7: 0, d30: null, d90: null, all: null });
+    assert.deepEqual(daily.slice(0, 8), [null, null, null, null, null, null, 0, 0]);
+    assert.equal(metrics.sites.compass.scroll.previous.d30, 0);
   });
 
-  test("Japan is the default; the last record always looks at Japan", async () => {
-    await get(await token());
-    assert(batches.flat().slice(0, -1).every((request) => has(request, '"Japan"')));
-    batches = [];
-    const metrics = await (await get(await token(), "?days=90&country=all")).json() as AdminMetrics;
-    assert.equal(metrics.days, 90);
-    assert.equal(metrics.country, "all");
-    assert.deepEqual(batches.flat().filter((request) => request.dimensions?.[0].name === "country").length, 3);
-    for (const request of batches.flat()) assert.equal(has(request, '"Japan"'), request.dimensions?.[0].name === "date");
+  test("Japan is the default; every country is one parameter away", async () => {
+    const visits = [{ ...app, event: "page_view", person: "a", day: "2027-01-19", region: "Tokyo" }, { ...app, event: "page_view", person: "b", day: "2027-01-19", country: "United States", region: "Ohio" }];
+    for (const query of ["", "?country=us"]) {
+      const metrics = await load(visits, query);
+      assert.deepEqual([metrics.country, metrics.sites.cytellect.visitors.people.d1], ["jp", 1]);
+      assert.deepEqual(metrics.attributes.cytellect.region.d1, [{ value: "Tokyo", people: 1 }]);
+    }
+    const metrics = await load(visits, "?country=all");
+    assert.deepEqual([metrics.country, metrics.sites.cytellect.visitors.people.d1], ["all", 2]);
+    assert.deepEqual(metrics.attributes.cytellect.region.d1, [{ value: "Japan", people: 1 }, { value: "United States", people: 1 }]);
   });
 
-  test("attributes describe the visitors, largest first, without unset values", async () => {
-    answer = (request) => (request.dimensions?.[0].name === "region" && has(request, "cytellect.app")
-      ? { rows: [row(9, "Tokyo"), row(4, "(not set)"), row(3, "Osaka"), row(2, "Chiba"), row(2, "Kyoto"), row(1, "Nara")] } : {});
-    const metrics = await (await get(await token())).json() as AdminMetrics;
-    assert.deepEqual(metrics.attributes.cytellect.region.map(({ value, people }) => `${value} ${people}`), ["Tokyo 9", "Osaka 3", "Chiba 2", "Kyoto 2", "Nara 1"]);
-    assert.deepEqual(metrics.attributes.compass, { region: [], source: [], device: [], visit: [], language: [] });
-    const asked = batches.flat().filter((request) => request.orderBys?.[0].metric);
-    assert.equal(asked.length, 15);
-    assert(asked.every((request) => eventOf(request) === "page_view" && request.limit === 6));
+  test("attributes are per period, largest first, five at most, without unset values", async () => {
+    const from = (region: string, count: number, day: string) => Array.from({ length: count }, (_, index) => ({ ...app, event: "page_view", region, person: `${region}${index}`, day }));
+    const metrics = await load([...from("Tokyo", 5, "2027-01-19"), ...from("(not set)", 4, "2027-01-19"), ...from("Osaka", 3, "2027-01-10"), ...from("Chiba", 2, "2027-01-10"), ...from("Kyoto", 2, "2027-01-10"), ...from("Nara", 1, "2027-01-10"), ...from("Mie", 1, "2027-01-10")]);
+    const { region } = metrics.attributes.cytellect;
+    assert.deepEqual(region.d7.map(({ value, people }) => `${value} ${people}`), ["Tokyo 5"]);
+    assert.deepEqual(region.d30.map(({ value, people }) => `${value} ${people}`), ["Tokyo 5", "Osaka 3", "Chiba 2", "Kyoto 2", "Mie 1"]);
+    assert.deepEqual(region.all, region.d30);
+    assert.deepEqual(metrics.attributes.compass.region.all, []);
   });
 
-  test("unknown options fall back to the defaults", async () => {
-    const metrics = await (await get(await token(), "?days=9999&country=us")).json() as AdminMetrics;
-    assert.deepEqual([metrics.days, metrics.country], [28, "jp"]);
+  test("the requests stay within what GA4 and Workers allow", async () => {
+    await load([]);
+    assert(batches.every((batch) => batch.length <= 5));
+    assert(batches.length <= 12, `${batches.length} batches`);
+    assert(batches.flat().every((request) => request.dateRanges.length <= 4));
   });
 
   test("inquiries are counted, never read, from the first whole day of recording", async () => {
     const queries: unknown[][] = [];
     env.CONTACT_DB = history(2, queries);
-    const metrics = await (await get(await token())).json() as AdminMetrics;
-    assert.deepEqual(metrics.inquiries, { range: { start: "2026-12-27", end: "2027-01-19" }, accepted: 2, recorded: 0 });
+    const metrics = await load([{ host: "yuto-matsui.com", event: "contact_submit", person: "a", day: "2027-01-10", country: "France" }]);
+    assert.deepEqual(metrics.inquiries, { range: { start: "2026-12-27", end: "2027-01-19" }, accepted: 2, recorded: 1 });
     assert.equal(queries.length, 1);
     assert.match(String(queries[0][0]), /^SELECT COUNT\(\*\) AS accepted FROM inquiries WHERE disposition = 'accepted'/);
     assert.deepEqual(queries[0].slice(1), ["2026-12-26T15:00:00.000Z", "2027-01-19T15:00:00.000Z"]);
@@ -172,9 +224,7 @@ describe("the numbers", () => {
 
   test("an unreadable history leaves the other numbers", async () => {
     env.CONTACT_DB = undefined;
-    const response = await get(await token());
-    assert.equal(response.status, 200);
-    assert.equal((await response.json() as AdminMetrics).inquiries, null);
+    assert.equal((await load([])).inquiries, null);
   });
 
   test("the Google key signs a read-only request that Google can verify", async () => {
@@ -217,18 +267,18 @@ describe("dates and warnings", () => {
     assert.equal(todayInTokyo(new Date("2026-12-26T14:59:59Z")), "2026-12-26");
     assert.equal(todayInTokyo(new Date("2026-12-26T15:00:00Z")), "2026-12-27");
   });
-  test("periods are whole days and adjoin", () => {
-    assert.deepEqual(periodsFor("2027-03-01", 28), { current: { start: "2027-02-01", end: "2027-02-28" }, previous: { start: "2027-01-04", end: "2027-01-31" } });
-  });
-  test("weeks are complete, start on Monday and carry GA4's ISO number across years", () => {
-    assert.equal(weekStartsFor("2026-12-28").at(-1), "2026-12-21");
-    assert.equal(weekStartsFor("2026-12-27").at(-1), "2026-12-14");
-    assert.equal(weekStartsFor("2026-12-28").length, 12);
-    for (const [monday, key] of [["2026-12-21", "202652"], ["2026-12-28", "202653"], ["2027-01-04", "202701"], ["2024-12-30", "202501"], ["2025-12-29", "202601"]]) assert.equal(isoWeekKey(monday), key);
+  test("periods are whole days up to yesterday and adjoin the one before", () => {
+    assert.deepEqual(rangeOf("d1", "2027-03-01"), { current: { start: "2027-02-28", end: "2027-02-28" }, previous: { start: "2027-02-27", end: "2027-02-27" } });
+    assert.deepEqual(rangeOf("d30", "2027-03-01"), { current: { start: "2027-01-30", end: "2027-02-28" }, previous: { start: "2026-12-31", end: "2027-01-29" } });
+    assert.deepEqual(rangeOf("all", "2027-03-01", "2026-08-28"), { current: { start: "2026-08-28", end: "2027-02-28" }, previous: null });
   });
 
   const metrics = (last: Partial<Record<string, string | null>>, inquiries: AdminMetrics["inquiries"] = null) => ({
-    today: "2027-01-20", inquiries, sites: Object.fromEntries(sites.map(({ id }) => [id, { visitors: { lastRecorded: id in last ? last[id] : "2027-01-19" } }]))
+    today: "2027-01-20", firstDay: "2027-01-01", inquiries,
+    sites: Object.fromEntries(sites.map(({ id }) => {
+      const day = id in last ? last[id] : "2027-01-19";
+      return [id, { visitors: { daily: Array.from({ length: 19 }, (_, index) => (day && index < Number(day.slice(8)) ? 1 : 0)) } }];
+    }))
   }) as unknown as AdminMetrics;
   const ids = (value: AdminMetrics) => warningsFor(value).map(({ id }) => id);
   test("a site is silent only after its own number of days", () => {

@@ -6,13 +6,14 @@ export const ADMIN_METRICS_ENDPOINT = "/admin/api/metrics";
 export const GA4_PROPERTY_ID = "543532575";
 /** Owner, automation and missing events were corrected in production on this day. */
 export const MEASUREMENT_FIXED_ON = "2026-12-26";
-export const WEEKS_SHOWN = 12;
-/** Longest look back for the last recorded day. */
-export const LAST_RECORD_DAYS = 90;
+/** Before any data; "all" starts at the first day that has some. */
+export const EARLIEST_DAY = "2020-01-01";
 
-export const periodOptions = [28, 90] as const;
+/** Every answer carries all of these, so switching between them needs no request. */
+export const periods = { d1: { label: "1日", days: 1 }, d7: { label: "7日", days: 7 }, d30: { label: "30日", days: 30 }, d90: { label: "90日", days: 90 }, all: { label: "全期間", days: null } } as const;
+export type Period = keyof typeof periods;
+export const periodIds = Object.keys(periods) as Period[];
 export const countryOptions = ["jp", "all"] as const;
-export type PeriodDays = (typeof periodOptions)[number];
 export type CountryScope = (typeof countryOptions)[number];
 
 export const stages = { read: "読んだ", interest: "興味を持った", action: "行動した", other: "その他" } as const;
@@ -117,26 +118,21 @@ export const visitors: Trigger = { id: "visitors", stage: "read", label: "閲覧
 
 export type DateRange = { start: string; end: string };
 export type TriggerMetrics = {
-  people: number;
-  /** Null when the event could not be recorded for the whole previous period. */
-  previousPeople: number | null;
-  /** People per complete week, oldest first; null for weeks before the event existed. */
-  weeks: (number | null)[];
-  /** Last day with a record from Japan, or null when there is none in 90 days. */
-  lastRecorded: string | null;
+  people: Record<Period, number>;
+  /** Null when there is no previous period, or the event could not be recorded for all of it. */
+  previous: Record<Period, number | null>;
+  /** People on each day from firstDay to yesterday; null for days before the event existed. */
+  daily: (number | null)[];
 };
 export type AdminMetrics = {
   today: string;
-  days: PeriodDays;
   country: CountryScope;
-  current: DateRange;
-  previous: DateRange;
-  /** Mondays, oldest first. */
-  weekStarts: string[];
+  /** First day with a record on any of the sites. */
+  firstDay: string;
   /** GA4 withheld rows to protect small groups, so numbers may be low. */
   thresholded: boolean;
   sites: Record<Site["id"], Record<string, TriggerMetrics>>;
-  attributes: Record<Site["id"], Record<Attribute, AttributeRows>>;
+  attributes: Record<Site["id"], Record<Attribute, Record<Period, AttributeRows>>>;
   /** Accepted inquiries in the history against GA4's count; null when the history was unreadable. */
   inquiries: { range: DateRange | null; accepted: number; recorded: number } | null;
 };
@@ -150,44 +146,38 @@ export const daysBetween = (from: string, to: string) => Math.round((Date.parse(
 export const todayInTokyo = (now: Date) => toDay(now.getTime() + 9 * 3_600_000);
 
 /** Whole days up to yesterday; GA4 has not finished counting today. */
-export function periodsFor(today: string, days: PeriodDays): { current: DateRange; previous: DateRange } {
+export function rangeOf(period: Period, today: string, firstDay = EARLIEST_DAY): { current: DateRange; previous: DateRange | null } {
+  const { days } = periods[period];
+  const end = addDays(today, -1);
+  if (days === null) return { current: { start: firstDay, end }, previous: null };
   return {
-    current: { start: addDays(today, -days), end: addDays(today, -1) },
+    current: { start: addDays(today, -days), end },
     previous: { start: addDays(today, -2 * days), end: addDays(today, -days - 1) }
   };
 }
 
-/** The Mondays of the last complete weeks, oldest first. */
-export function weekStartsFor(today: string): string[] {
-  const sinceMonday = (new Date(today).getUTCDay() + 6) % 7;
-  const thisMonday = addDays(today, -sinceMonday);
-  return Array.from({ length: WEEKS_SHOWN }, (_, index) => addDays(thisMonday, (index - WEEKS_SHOWN) * 7));
-}
-
-/** GA4's isoYearIsoWeek value for the week that starts on this Monday, such as "202653". */
-export function isoWeekKey(monday: string) {
-  const year = addDays(monday, 3).slice(0, 4);
-  // 4 January is always in week 1.
-  const inFirstWeek = `${year}-01-04`;
-  const firstMonday = addDays(inFirstWeek, -((new Date(inFirstWeek).getUTCDay() + 6) % 7));
-  return year + String(daysBetween(firstMonday, monday) / 7 + 1).padStart(2, "0");
+/** Last day with a record, or null when there is none. */
+export function lastRecorded({ daily }: TriggerMetrics, firstDay: string) {
+  let index = daily.length - 1;
+  while (index >= 0 && !daily[index]) index -= 1;
+  return index < 0 ? null : addDays(firstDay, index);
 }
 
 export type Warning = { id: string; text: string };
 
 const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
 
-/** What the owner should look into. An empty list means that records are arriving. */
+/** What the owner should look into, from the numbers for Japan. An empty list means that records are arriving. */
 export function warningsFor(metrics: AdminMetrics): Warning[] {
   const warnings: Warning[] = [];
   for (const site of sites) {
-    const last = metrics.sites[site.id][visitors.id].lastRecorded;
+    const last = lastRecorded(metrics.sites[site.id][visitors.id], metrics.firstDay);
     if (last && daysBetween(last, metrics.today) < site.silentAfterDays) continue;
     warnings.push({
       id: site.id,
       text: last
         ? `${site.name}　${shortDay(last)}から記録なし（${daysBetween(last, metrics.today)}日）`
-        : `${site.name}　${LAST_RECORD_DAYS}日以上 記録なし`
+        : `${site.name}　記録なし`
     });
   }
   const { inquiries } = metrics;

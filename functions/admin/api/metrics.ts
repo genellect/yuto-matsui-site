@@ -1,28 +1,25 @@
 import {
   ATTRIBUTE_ROWS,
+  EARLIEST_DAY,
   GA4_PROPERTY_ID,
-  LAST_RECORD_DAYS,
   MEASUREMENT_FIXED_ON,
   addDays,
   attributes,
   countryOptions,
-  isoWeekKey,
-  periodOptions,
-  periodsFor,
+  daysBetween,
+  periodIds,
+  rangeOf,
   sites,
   todayInTokyo,
   visitors,
-  weekStartsFor,
   type AdminMetrics,
   type AdminMetricsError,
   type Attribute,
-  type AttributeRows,
   type CountryScope,
   type DateRange,
-  type PeriodDays,
+  type Period,
   type Site,
-  type Trigger,
-  type TriggerMetrics
+  type Trigger
 } from "../../../src/admin/metrics.ts";
 
 // Numbers for /admin/. Cloudflare Access guards yuto-matsui.com/admin, but this Function also
@@ -132,26 +129,14 @@ async function analyticsToken(env: AdminEnv, now: Date) {
   return token;
 }
 
-type Report = { rows?: { dimensionValues?: { value: string }[]; metricValues: { value: string }[] }[]; metadata?: { subjectToThresholding?: boolean } };
+type Row = { dimensionValues?: { value: string }[]; metricValues: { value: string }[] };
+type Report = { rows?: Row[]; metadata?: { subjectToThresholding?: boolean } };
+/** A report and what to do with its rows: the values of its dimensions in order, then the number. */
+type Question = { request: Record<string, unknown>; read: (values: string[], number: number) => void };
 
-const exactly = (fieldName: string, value: string) => ({ filter: { fieldName, stringFilter: { matchType: "EXACT", value } } });
-
-function filterFor(site: Site, trigger: Trigger, country: CountryScope) {
-  return {
-    andGroup: {
-      expressions: [
-        { filter: { fieldName: "hostName", inListFilter: { values: site.hosts } } },
-        exactly("eventName", trigger.event),
-        ...(country === "jp" ? [exactly("country", "Japan")] : []),
-        ...(trigger.path ? [exactly("pagePath", trigger.path)] : []),
-        ...(trigger.links ? [{ orGroup: { expressions: trigger.links.map((value) => ({ filter: { fieldName: "linkUrl", stringFilter: { matchType: "BEGINS_WITH", value } } })) } }] : [])
-      ]
-    }
-  };
-}
-
-const range = ({ start, end }: DateRange, name?: string) => ({ startDate: start, endDate: end, ...(name ? { name } : {}) });
-const people = [{ name: "totalUsers" }];
+const oneOf = (fieldName: string, values: readonly string[]) => ({ filter: { fieldName, inListFilter: { values } } });
+const allOf = (...expressions: unknown[]) => ({ andGroup: { expressions } });
+const named = (...names: string[]) => names.map((name) => ({ name }));
 
 async function runReports(token: string, requests: unknown[]): Promise<Report[]> {
   const batches = Array.from({ length: Math.ceil(requests.length / REPORTS_PER_BATCH) }, (_, index) => requests.slice(index * REPORTS_PER_BATCH, (index + 1) * REPORTS_PER_BATCH));
@@ -185,84 +170,141 @@ async function acceptedInquiries(db: InquiryCounts | undefined, days: DateRange)
   return Number(row!.accepted);
 }
 
-async function collect(env: AdminEnv, token: string, now: Date, days: PeriodDays, country: CountryScope): Promise<AdminMetrics> {
+type Counted = { site: Site; trigger: Trigger };
+const counted: readonly Counted[] = sites.flatMap((site) => [visitors, ...site.triggers].map((trigger) => ({ site, trigger })));
+
+/**
+ * People cannot be added up, so a number may only be a sum of rows that share nobody. Hosts qualify:
+ * GA4 tells people apart by a cookie, which each host sets for itself. Pages and links do not.
+ * Events without a page or a link therefore share one report per period, events tied to a page
+ * share another, and every link trigger needs its own.
+ */
+const groups: { of: readonly Counted[]; dimensions: string[]; keys: (trigger: Trigger) => string[] }[] = [
+  { of: counted.filter(({ trigger }) => !trigger.path && !trigger.links), dimensions: ["eventName"], keys: ({ event }) => [event] },
+  { of: counted.filter(({ trigger }) => trigger.path), dimensions: ["eventName", "pagePath"], keys: ({ event, path }) => [event, path!] },
+  ...counted.filter(({ trigger }) => trigger.links).map((item) => ({ of: [item], dimensions: [], keys: () => [] }))
+];
+
+function filterFor(items: readonly Counted[], country: CountryScope) {
+  const values = <Value>(read: (item: Counted) => Value) => [...new Set(items.map(read))];
+  const paths = values(({ trigger }) => trigger.path).filter((path) => path !== undefined);
+  const links = items.length === 1 ? items[0].trigger.links : undefined;
+  return allOf(
+    oneOf("hostName", values(({ site }) => site).flatMap(({ hosts }) => hosts)),
+    oneOf("eventName", values(({ trigger }) => trigger.event)),
+    ...(country === "jp" ? [oneOf("country", ["Japan"])] : []),
+    ...(paths.length ? [oneOf("pagePath", paths)] : []),
+    ...(links ? [{ orGroup: { expressions: links.map((value) => ({ filter: { fieldName: "linkUrl", stringFilter: { matchType: "BEGINS_WITH", value } } })) } }] : [])
+  );
+}
+
+async function collect(env: AdminEnv, token: string, now: Date, country: CountryScope): Promise<AdminMetrics> {
   const today = todayInTokyo(now);
-  const { current, previous } = periodsFor(today, days);
-  const weekStarts = weekStartsFor(today);
-  const weeks = { start: weekStarts[0], end: addDays(weekStarts.at(-1)!, 6) };
-  const measured = sites.flatMap((site) => [visitors, ...site.triggers].map((trigger) => ({ site, trigger })));
+  const rangeNamed = (period: Period, which: "current" | "previous") => {
+    const range = rangeOf(period, today)[which];
+    return range ? [{ name: `${which}_${period}`, startDate: range.start, endDate: range.end }] : [];
+  };
+  // A report takes at most four date ranges.
+  const both = periodIds.flatMap((period) => [...rangeNamed(period, "current"), ...rangeNamed(period, "previous")]);
+  const inFours = <Item>(items: Item[]) => Array.from({ length: Math.ceil(items.length / 4) }, (_, index) => items.slice(index * 4, index * 4 + 4));
+  const currentOnly = periodIds.flatMap((period) => rangeNamed(period, "current"));
 
-  // People cannot be added up across rows, so every number is its own report.
-  const requests: unknown[] = measured.flatMap(({ site, trigger }) => {
-    const dimensionFilter = filterFor(site, trigger, country);
-    return [
-      { dimensionFilter, metrics: people, dateRanges: [range(current, "current"), range(previous, "previous")] },
-      { dimensionFilter, metrics: people, dateRanges: [range(weeks)], dimensions: [{ name: "isoYearIsoWeek" }] },
-      {
-        dimensionFilter: filterFor(site, trigger, "jp"),
-        metrics: [{ name: "eventCount" }],
-        dateRanges: [{ startDate: addDays(today, -LAST_RECORD_DAYS), endDate: today }],
-        dimensions: [{ name: "date" }],
-        orderBys: [{ dimension: { dimensionName: "date" }, desc: true }],
-        limit: 1
+  const key = (site: Site, trigger: Trigger) => `${site.id} ${trigger.id}`;
+  const people = new Map<string, number>();
+  const days = new Map<string, number>();
+  const who = new Map<string, number>();
+  const add = (map: Map<string, number>, name: string, number: number) => map.set(name, (map.get(name) ?? 0) + number);
+
+  const questions: Question[] = [];
+  for (const { of, dimensions, keys } of groups) {
+    const dimensionFilter = filterFor(of, country);
+    const read = (store: Map<string, number>) => ([host, ...values]: string[], number: number) => {
+      const last = values.pop()!;
+      for (const { site, trigger } of of) {
+        if (site.hosts.includes(host) && keys(trigger).every((value, index) => value === values[index])) add(store, `${key(site, trigger)} ${last}`, number);
       }
-    ];
-  });
+    };
+    for (const dateRanges of inFours(both)) {
+      // With one range GA4 leaves its name out of the rows.
+      const only = dateRanges.length === 1 ? dateRanges[0].name : undefined;
+      questions.push({
+        request: { dimensionFilter, dateRanges, dimensions: named("hostName", ...dimensions), metrics: named("totalUsers") },
+        read: (values, number) => read(people)(only ? [...values, only] : values, number)
+      });
+    }
+    questions.push({
+      request: { dimensionFilter, dateRanges: [{ startDate: EARLIEST_DAY, endDate: addDays(today, -1) }], dimensions: named("hostName", ...dimensions, "date"), metrics: named("totalUsers"), limit: 100_000 },
+      read: read(days)
+    });
+  }
 
-  const described = sites.flatMap((site) => (Object.keys(attributes) as Attribute[]).map((attribute) => ({ site, attribute })));
-  const firstDescribed = requests.length;
-  requests.push(...described.map(({ site, attribute }) => ({
-    dimensionFilter: filterFor(site, visitors, country),
-    metrics: people,
-    dateRanges: [range(current)],
-    dimensions: [{ name: attribute === "region" && country === "all" ? "country" : attributes[attribute].dimension }],
-    orderBys: [{ metric: { metricName: "totalUsers" }, desc: true }],
-    // One more than is shown, because "(not set)" is dropped.
-    limit: ATTRIBUTE_ROWS + 1
-  })));
+  const everyone = counted.filter(({ trigger }) => trigger === visitors);
+  for (const attribute of Object.keys(attributes) as Attribute[]) {
+    const dimension = attribute === "region" && country === "all" ? "country" : attributes[attribute].dimension;
+    for (const dateRanges of inFours(currentOnly)) {
+      const only = dateRanges.length === 1 ? dateRanges[0].name : undefined;
+      questions.push({
+        request: { dimensionFilter: filterFor(everyone, country), dateRanges, dimensions: named("hostName", dimension), metrics: named("totalUsers"), limit: 100_000 },
+        read: ([host, value, range = only], number) => {
+          const site = sites.find(({ hosts }) => hosts.includes(host));
+          if (site && value && value !== "(not set)") add(who, JSON.stringify([site.id, attribute, range, value]), number);
+        }
+      });
+    }
+  }
 
-  // The inquiry history is compared from the first whole day of recording.
-  const { current: month } = periodsFor(today, 28);
+  // The inquiry history is compared from the first whole day of recording, whatever the country.
+  const { current: month } = rangeOf("d30", today);
   const recordedFrom = addDays(MEASUREMENT_FIXED_ON, 1);
   const start = month.start > recordedFrom ? month.start : recordedFrom;
   const compared = start <= month.end ? { start, end: month.end } : null;
-  const portfolio = sites.find(({ id }) => id === "portfolio")!;
+  let recorded = 0;
   if (compared) {
-    const contact = portfolio.triggers.find(({ id }) => id === "contact")!;
-    requests.push({ dimensionFilter: filterFor(portfolio, contact, "all"), metrics: [{ name: "eventCount" }], dateRanges: [range(compared)] });
+    questions.push({
+      request: {
+        dimensionFilter: filterFor(counted.filter(({ site, trigger }) => site.id === "portfolio" && trigger.id === "contact"), "all"),
+        dateRanges: [{ startDate: compared.start, endDate: compared.end }], metrics: named("eventCount")
+      },
+      read: (_, number) => { recorded += number; }
+    });
   }
 
   const [reports, accepted] = await Promise.all([
-    runReports(token, requests),
+    runReports(token, questions.map(({ request }) => request)),
     compared ? acceptedInquiries(env.CONTACT_DB, compared).catch(() => null) : 0
   ]);
+  reports.forEach(({ rows = [] }, index) => {
+    for (const row of rows) questions[index].read((row.dimensionValues ?? []).map(({ value }) => value), Number(row.metricValues[0].value));
+  });
 
-  const result = Object.fromEntries(sites.map(({ id }) => [id, {}])) as AdminMetrics["sites"];
-  measured.forEach(({ site, trigger }, index) => {
-    const [period, weekly, last] = reports.slice(index * 3, index * 3 + 3);
-    const value = (report: Report, key: string) => Number(report.rows?.find((row) => row.dimensionValues?.[0]?.value === key)?.metricValues[0].value ?? 0);
-    const day = last.rows?.[0]?.dimensionValues?.[0]?.value;
-    result[site.id][trigger.id] = {
-      people: value(period, "current"),
-      previousPeople: trigger.since && previous.start < trigger.since ? null : value(period, "previous"),
-      weeks: weekStarts.map((monday) => (trigger.since && addDays(monday, 6) < trigger.since ? null : value(weekly, isoWeekKey(monday)))),
-      lastRecorded: day ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}` : null
-    } satisfies TriggerMetrics;
-  });
-  const who = Object.fromEntries(sites.map(({ id }) => [id, {}])) as AdminMetrics["attributes"];
-  described.forEach(({ site, attribute }, index) => {
-    who[site.id][attribute] = (reports[firstDescribed + index].rows ?? [])
-      .map((row): AttributeRows[number] => ({ value: row.dimensionValues?.[0]?.value ?? "", people: Number(row.metricValues[0].value) }))
-      .filter(({ value }) => value && value !== "(not set)")
-      .slice(0, ATTRIBUTE_ROWS);
-  });
-  const recorded = compared ? Number(reports.at(-1)!.rows?.[0]?.metricValues[0].value ?? 0) : 0;
+  // Day keys end in GA4's "YYYYMMDD".
+  const compact = (day: string) => day.replaceAll("-", "");
+  const first = [...days.keys()].map((name) => name.slice(-8)).sort()[0];
+  const firstDay = first ? `${first.slice(0, 4)}-${first.slice(4, 6)}-${first.slice(6)}` : addDays(today, -1);
+  const everyDay = Array.from({ length: daysBetween(firstDay, today) }, (_, index) => addDays(firstDay, index));
+  const perPeriod = <Value>(read: (period: Period) => Value) => Object.fromEntries(periodIds.map((period) => [period, read(period)])) as Record<Period, Value>;
 
   return {
-    today, days, country, current, previous, weekStarts,
+    today, country, firstDay,
     thresholded: reports.some(({ metadata }) => metadata?.subjectToThresholding === true),
-    sites: result,
-    attributes: who,
+    sites: Object.fromEntries(sites.map((site) => [site.id, Object.fromEntries([visitors, ...site.triggers].map((trigger) => {
+      const name = key(site, trigger);
+      return [trigger.id, {
+        people: perPeriod((period) => people.get(`${name} current_${period}`) ?? 0),
+        previous: perPeriod((period) => {
+          const { previous } = rangeOf(period, today);
+          return !previous || (trigger.since && previous.start < trigger.since) ? null : people.get(`${name} previous_${period}`) ?? 0;
+        }),
+        daily: everyDay.map((day) => (trigger.since && day < trigger.since ? null : days.get(`${name} ${compact(day)}`) ?? 0))
+      }];
+    }))])) as AdminMetrics["sites"],
+    attributes: Object.fromEntries(sites.map(({ id }) => [id, Object.fromEntries((Object.keys(attributes) as Attribute[]).map((attribute) => [attribute, perPeriod((period) =>
+      [...who]
+        .map(([name, number]) => ({ name: JSON.parse(name) as string[], people: number }))
+        .filter(({ name }) => name[0] === id && name[1] === attribute && name[2] === `current_${period}`)
+        .map(({ name, people: number }) => ({ value: name[3], people: number }))
+        .sort((a, b) => b.people - a.people || a.value.localeCompare(b.value))
+        .slice(0, ATTRIBUTE_ROWS))]))])) as AdminMetrics["attributes"],
     inquiries: accepted === null ? null : { range: compared, accepted, recorded }
   };
 }
@@ -271,10 +313,9 @@ export async function onRequest({ request, env }: { request: Request; env: Admin
   if (request.method !== "GET") return respond(null, 405, { Allow: "GET" });
   try {
     await verifyAccess(request, env, now);
-    const query = new URL(request.url).searchParams;
-    const days = periodOptions.find((option) => String(option) === query.get("days")) ?? periodOptions[0];
-    const country = countryOptions.find((option) => option === query.get("country")) ?? countryOptions[0];
-    return respond(await collect(env, await analyticsToken(env, now), now, days, country), 200);
+    const asked = new URL(request.url).searchParams.get("country");
+    const country = countryOptions.find((option) => option === asked) ?? countryOptions[0];
+    return respond(await collect(env, await analyticsToken(env, now), now, country), 200);
   } catch (error) {
     const failure = error instanceof Failure ? error : new Failure("ga4", 502, error instanceof Error ? error.name : "unknown");
     // Operational log without the token, the key or the signed-in address.

@@ -1,11 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   ADMIN_METRICS_ENDPOINT,
   MEASUREMENT_FIXED_ON,
   addDays,
   attributes,
+  daysBetween,
+  lastRecorded,
+  periodIds,
+  periods,
+  rangeOf,
   sites,
   stages,
   visitors,
@@ -14,10 +19,9 @@ import {
   type AdminMetricsError,
   type Attribute,
   type CountryScope,
-  type PeriodDays,
+  type Period,
   type Site,
   type Stage,
-  type Trigger,
   type TriggerMetrics
 } from "./metrics";
 import { attributeLabel } from "./attribute-labels";
@@ -39,49 +43,69 @@ const errors: Record<AdminMetricsError | "offline", string> = {
 const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
 const fullDay = (day: string) => `${day.slice(0, 4)}/${shortDay(day)}`;
 /** The year is written on both ends only where it changes. */
-const span = (start: string, end: string) => `${fullDay(start)}〜${start.slice(0, 4) === end.slice(0, 4) ? shortDay(end) : fullDay(end)}`;
-const weekLabel = (monday: string) => `${shortDay(monday)}〜${shortDay(addDays(monday, 6))}`;
+const span = ({ start, end }: { start: string; end: string }) => start === end ? fullDay(start) : `${fullDay(start)}〜${start.slice(0, 4) === end.slice(0, 4) ? shortDay(end) : fullDay(end)}`;
 const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "±0");
 
-/** One or two people must not fill the chart, so its height stands for at least this many. */
-const LEAST_CHART_HEIGHT = 5;
+/** The last answers, kept in this browser so that the page opens with numbers on it. */
+const saved = {
+  key: (country: CountryScope) => `admin-metrics-2-${country}`,
+  read(country: CountryScope): Loaded | undefined {
+    try { return JSON.parse(localStorage.getItem(saved.key(country)) ?? "null") ?? undefined; } catch { return undefined; }
+  },
+  write(country: CountryScope, loaded: Loaded) {
+    try { localStorage.setItem(saved.key(country), JSON.stringify(loaded)); } catch { /* only a head start */ }
+  },
+  clear() {
+    try { for (const country of ["jp", "all"] as const) localStorage.removeItem(saved.key(country)); } catch { /* nothing was kept */ }
+  }
+};
+type Loaded = { metrics: AdminMetrics; at: number };
 
-/** People per week as bars on one baseline. The table under each site carries the same values. */
-function Weeks({ metrics, weekStarts }: { metrics: TriggerMetrics; weekStarts: string[] }) {
+/** Two people must not fill the chart, so its height stands for at least this many. */
+const LEAST_CHART_HEIGHT = 5;
+/** Bars up to a month; beyond that single days are too thin to be bars. */
+const MOST_BARS = 31;
+
+/** People per day over the chosen period. The table under each site carries the same values. */
+function Days({ metrics, days }: { metrics: TriggerMetrics; days: string[] }) {
   const [shown, setShown] = useState<number | null>(null);
-  if (metrics.weeks.every((value) => value === null)) return <span className={ui.muted}>{shortDay(MEASUREMENT_FIXED_ON)}〜</span>;
-  const highest = Math.max(LEAST_CHART_HEIGHT, ...metrics.weeks.map((value) => value ?? 0));
+  const values = metrics.daily.slice(-days.length);
+  if (days.length === 1) return null;
+  if (values.every((value) => value === null)) return <span className={ui.muted}>{shortDay(MEASUREMENT_FIXED_ON)}〜</span>;
+  const highest = Math.max(LEAST_CHART_HEIGHT, ...values.map((value) => value ?? 0));
+  const width = 100 / values.length;
+  const point = (event: PointerEvent<HTMLDivElement>) => {
+    const { left, width: total } = event.currentTarget.getBoundingClientRect();
+    setShown(Math.min(values.length - 1, Math.max(0, Math.floor(((event.clientX - left) / total) * values.length))));
+  };
+  const area = values.map((value, index) => `L${index * width} ${100 - ((value ?? 0) / highest) * 100} L${(index + 1) * width} ${100 - ((value ?? 0) / highest) * 100}`).join(" ");
+  const active = shown !== null && shown < values.length ? shown : null;
   return (
-    <div className={ui.weeks} aria-hidden="true" onPointerLeave={() => setShown(null)}>
-      {metrics.weeks.map((value, index) => (
-        <span
-          key={weekStarts[index]}
-          className={ui.week}
-          data-unmeasured={value === null || undefined}
-          data-fixed={(index > 0 && weekStarts[index - 1] <= MEASUREMENT_FIXED_ON && weekStarts[index] > MEASUREMENT_FIXED_ON) || undefined}
-          data-shown={shown === index || undefined}
-          onPointerEnter={() => setShown(index)}
-        >
-          {value ? <i style={{ height: `${(value / highest) * 100}%` }} /> : null}
-        </span>
-      ))}
-      {shown === null ? null : (
-        <span className={ui.tip} style={{ left: `${((shown + 0.5) / metrics.weeks.length) * 100}%` }}>
-          <strong>{metrics.weeks[shown] === null ? "未計測" : `${metrics.weeks[shown]}人`}</strong>
-          {weekLabel(weekStarts[shown])}
+    <div className={ui.days} aria-hidden="true" onPointerMove={point} onPointerDown={point} onPointerLeave={() => setShown(null)}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        {values.length > MOST_BARS
+          ? <path d={`M0 100 ${area} L100 100 Z`} />
+          : values.map((value, index) => value ? <rect key={days[index]} x={index * width + width * 0.09} y={100 - (value / highest) * 100} width={width * 0.82} height={(value / highest) * 100} data-shown={active === index || undefined} /> : null)}
+        {active !== null && values.length > MOST_BARS ? <rect x={active * width} y="0" width={width} height="100" data-shown /> : null}
+      </svg>
+      {active === null ? null : (
+        <span className={ui.tip} style={{ left: `${(active + 0.5) * width}%` }}>
+          <strong>{values[active] === null ? "未計測" : `${values[active]}人`}</strong>
+          {shortDay(days[active])}
         </span>
       )}
     </div>
   );
 }
 
-function Change({ metrics }: { metrics: TriggerMetrics }) {
-  return metrics.previousPeople === null ? <span className={ui.muted}>–</span> : <>{signed(metrics.people - metrics.previousPeople)}</>;
+function Change({ metrics, period }: { metrics: TriggerMetrics; period: Period }) {
+  const previous = metrics.previous[period];
+  return previous === null ? <span className={ui.muted}>–</span> : <>{signed(metrics.people[period] - previous)}</>;
 }
 
-function LastRecord({ metrics }: { metrics: TriggerMetrics }) {
-  if (metrics.lastRecorded) return <>{shortDay(metrics.lastRecorded)}</>;
-  return <span className={ui.muted}>なし</span>;
+function LastRecord({ metrics, firstDay }: { metrics: TriggerMetrics; firstDay: string }) {
+  const day = lastRecorded(metrics, firstDay);
+  return day ? <>{shortDay(day)}</> : <span className={ui.muted}>なし</span>;
 }
 
 function Outlet() {
@@ -119,12 +143,12 @@ function Threads({ silent, arrived }: { silent: ReadonlySet<string>; arrived: bo
   );
 }
 
-function Attributes({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
-  const total = metrics.sites[site.id][visitors.id].people;
+function Attributes({ site, metrics, period }: { site: Site; metrics: AdminMetrics; period: Period }) {
+  const total = metrics.sites[site.id][visitors.id].people[period];
   return (
     <div className={ui.attributes}>
       {(Object.keys(attributes) as Attribute[]).map((attribute) => {
-        const rows = metrics.attributes[site.id][attribute];
+        const rows = metrics.attributes[site.id][attribute][period];
         const heading = `${site.id}-${attribute}`;
         return (
           <section key={attribute} aria-labelledby={heading}>
@@ -147,9 +171,12 @@ function Attributes({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
   );
 }
 
-function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
+function SiteSection({ site, metrics, period, onPeriod }: { site: Site; metrics: AdminMetrics; period: Period; onPeriod: (period: Period) => void }) {
   const values = metrics.sites[site.id];
   const total = values[visitors.id];
+  const { start, end } = rangeOf(period, metrics.today, metrics.firstDay).current;
+  const first = start < metrics.firstDay ? metrics.firstDay : start;
+  const days = Array.from({ length: daysBetween(first, end) + 1 }, (_, index) => addDays(first, index));
   const byStage = (Object.keys(stages) as Stage[])
     .map((stage) => ({ stage, triggers: site.triggers.filter((trigger) => trigger.stage === stage) }))
     .filter(({ triggers }) => triggers.length > 0);
@@ -157,77 +184,86 @@ function SiteSection({ site, metrics }: { site: Site; metrics: AdminMetrics }) {
   return (
     <section className={ui.site} id={site.id} data-site={site.id} aria-labelledby={heading}>
       <div className={ui.shell}>
-      <header className={ui.siteHead}>
-        <h2 id={heading}>{site.name}</h2>
-        <a className={ui.outlet} href={site.origin} target="_blank" rel="noopener noreferrer" aria-label={`${site.name}を開く`}><Outlet /></a>
-        <dl className={ui.visitors}>
-          <div><dt>閲覧者</dt><dd><strong>{total.people}</strong>人</dd></div>
-          <div><dt>前期比</dt><dd><Change metrics={total} /></dd></div>
-          <div><dt>最終記録</dt><dd><LastRecord metrics={total} /></dd></div>
-        </dl>
-        <div className={ui.overall}>
-          <Weeks metrics={total} weekStarts={metrics.weekStarts} />
-          <p aria-hidden="true"><span>{shortDay(metrics.weekStarts[0])}</span><span>{shortDay(addDays(metrics.weekStarts.at(-1)!, 6))}</span></p>
+        <header className={ui.siteHead}>
+          <h2 id={heading}>{site.name}</h2>
+          <a className={ui.outlet} href={site.origin} target="_blank" rel="noopener noreferrer" aria-label={`${site.name}を開く`}><Outlet /></a>
+          <dl className={ui.facts}>
+            <div><dt>前期比</dt><dd><Change metrics={total} period={period} /></dd></div>
+            <div><dt>最終記録</dt><dd><LastRecord metrics={total} firstDay={metrics.firstDay} /></dd></div>
+          </dl>
+          <div className={ui.overall}>
+            <Days metrics={total} days={days} />
+            {days.length > 1 ? <p aria-hidden="true"><span>{shortDay(days[0])}</span><span>{shortDay(end)}</span></p> : null}
+          </div>
+        </header>
+
+        <div className={ui.allPeriods} role="group" aria-label={`${site.name}の閲覧者`}>
+          {periodIds.map((id) => (
+            <button key={id} type="button" aria-pressed={id === period} onClick={() => onPeriod(id)}>
+              <span>{periods[id].label}</span>
+              <b><strong>{total.people[id]}</strong>人</b>
+            </button>
+          ))}
         </div>
-      </header>
 
-      {/* Roles are explicit because the phone layout replaces the table display values. */}
-      <table className={ui.triggers} role="table" aria-labelledby={heading}>
-        <thead role="rowgroup">
-          <tr role="row">
-            <th role="columnheader" scope="col"><span className={ui.srOnly}>段階</span></th>
-            <th role="columnheader" scope="col"><span className={ui.srOnly}>項目</span></th>
-            <th role="columnheader" scope="col">人数</th>
-            <th role="columnheader" scope="col">閲覧者比</th>
-            <th role="columnheader" scope="col">前期比</th>
-            <th role="columnheader" scope="col">週別 {shortDay(metrics.weekStarts[0])}〜{shortDay(addDays(metrics.weekStarts.at(-1)!, 6))}</th>
-            <th role="columnheader" scope="col">最終記録</th>
-          </tr>
-        </thead>
-        {byStage.map(({ stage, triggers }) => (
-          <tbody key={stage} role="rowgroup">
-            {triggers.map((trigger, index) => {
-              const value = values[trigger.id];
-              return (
-                <tr key={trigger.id} role="row">
-                  <td role="cell" className={ui.stage}><span className={index > 0 ? ui.srOnly : undefined}>{stages[stage]}</span></td>
-                  <th role="rowheader" scope="row">{trigger.label}</th>
-                  <td role="cell" className={ui.people}><strong>{value.people}</strong>人</td>
-                  <td role="cell" data-label="閲覧者比" className={ui.fact}>{total.people ? `${Math.round((value.people / total.people) * 100)}%` : "–"}</td>
-                  <td role="cell" data-label="前期比" className={ui.fact}><Change metrics={value} /></td>
-                  <td role="cell" className={ui.trend}><Weeks metrics={value} weekStarts={metrics.weekStarts} /></td>
-                  <td role="cell" data-label="最終" className={ui.fact}><LastRecord metrics={value} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        ))}
-      </table>
-
-      <Attributes site={site} metrics={metrics} />
-
-      <details className={ui.weekly}>
-        <summary>週別データ</summary>
-        <div className={ui.weeklyScroll} tabIndex={0} role="region" aria-label={`${site.name}の週別データ`}>
-          <table>
-            <thead><tr><th scope="col">週</th>{[visitors, ...site.triggers].map(({ id, label }) => <th key={id} scope="col">{label}</th>)}</tr></thead>
-            <tbody>
-              {metrics.weekStarts.map((monday, index) => (
-                <tr key={monday}>
-                  <th scope="row">{weekLabel(monday)}</th>
-                  {[visitors, ...site.triggers].map(({ id }) => <td key={id}>{values[id].weeks[index] ?? "未計測"}</td>)}
-                </tr>
-              ))}
+        {/* Roles are explicit because the phone layout replaces the table display values. */}
+        <table className={ui.triggers} role="table" aria-labelledby={heading}>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col"><span className={ui.srOnly}>段階</span></th>
+              <th role="columnheader" scope="col"><span className={ui.srOnly}>項目</span></th>
+              <th role="columnheader" scope="col">人数</th>
+              <th role="columnheader" scope="col">閲覧者比</th>
+              <th role="columnheader" scope="col">前期比</th>
+              <th role="columnheader" scope="col">日別</th>
+              <th role="columnheader" scope="col">最終記録</th>
+            </tr>
+          </thead>
+          {byStage.map(({ stage, triggers }) => (
+            <tbody key={stage} role="rowgroup">
+              {triggers.map((trigger, index) => {
+                const value = values[trigger.id];
+                const people = value.people[period];
+                return (
+                  <tr key={trigger.id} role="row">
+                    <td role="cell" className={ui.stage}><span className={index > 0 ? ui.srOnly : undefined}>{stages[stage]}</span></td>
+                    <th role="rowheader" scope="row">{trigger.label}</th>
+                    <td role="cell" className={ui.people}><strong>{people}</strong>人</td>
+                    <td role="cell" data-label="閲覧者比" className={ui.fact}>{total.people[period] ? `${Math.round((people / total.people[period]) * 100)}%` : "–"}</td>
+                    <td role="cell" data-label="前期比" className={ui.fact}><Change metrics={value} period={period} /></td>
+                    <td role="cell" className={ui.trend}><Days metrics={value} days={days} /></td>
+                    <td role="cell" data-label="最終" className={ui.fact}><LastRecord metrics={value} firstDay={metrics.firstDay} /></td>
+                  </tr>
+                );
+              })}
             </tbody>
-          </table>
-        </div>
-      </details>
+          ))}
+        </table>
+
+        <Attributes site={site} metrics={metrics} period={period} />
+
+        <details className={ui.daily}>
+          <summary>日別データ</summary>
+          <div className={ui.dailyScroll} tabIndex={0} role="region" aria-label={`${site.name}の日別データ`}>
+            <table>
+              <thead><tr><th scope="col">日</th>{[visitors, ...site.triggers].map(({ id, label }) => <th key={id} scope="col">{label}</th>)}</tr></thead>
+              <tbody>
+                {days.map((day, index) => (
+                  <tr key={day}>
+                    <th scope="row">{fullDay(day)}</th>
+                    {[visitors, ...site.triggers].map(({ id }) => <td key={id}>{values[id].daily.at(index - days.length) ?? "未計測"}</td>)}
+                  </tr>
+                )).reverse()}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
     </section>
   );
 }
 
-function Choice<Value extends string | number>({ legend, name, options, value, onChange }: {
+function Choice<Value extends string>({ legend, name, options, value, onChange }: {
   legend: string; name: string; options: readonly (readonly [Value, string])[]; value: Value; onChange: (value: Value) => void;
 }) {
   return (
@@ -245,113 +281,103 @@ function Choice<Value extends string | number>({ legend, name, options, value, o
   );
 }
 
+const time = new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+
 export function AdminMetricsPage({ sample }: { sample?: AdminMetrics }) {
-  const [days, setDays] = useState<PeriodDays>(28);
+  const [period, setPeriod] = useState<Period>("d30");
   const [country, setCountry] = useState<CountryScope>("jp");
-  const [metrics, setMetrics] = useState<AdminMetrics | undefined>(sample);
+  const [loaded, setLoaded] = useState<Partial<Record<CountryScope, Loaded>>>({});
   const [error, setError] = useState<keyof typeof errors | null>(null);
   const [loading, setLoading] = useState(!sample);
-  const loaded = useRef(new Map<string, AdminMetrics>());
+  const started = useRef(false);
 
-  const load = useCallback(async (signal: AbortSignal) => {
-    const key = `days=${days}&country=${country}`;
-    const known = loaded.current.get(key);
-    setError(null);
-    if (known) { setMetrics(known); setLoading(false); return; }
-    setLoading(true);
+  const load = useCallback(async (scope: CountryScope): Promise<boolean> => {
+    const fail = (code: keyof typeof errors) => {
+      // Someone who may no longer sign in must not keep the numbers either.
+      if (code === "signed_out") { saved.clear(); setLoaded({}); }
+      setError(code);
+      return false;
+    };
     try {
       // An expired Access session answers with a redirect to its sign-in page.
-      const response = await fetch(`${ADMIN_METRICS_ENDPOINT}?${key}`, { redirect: "manual", signal });
-      if (response.type === "opaqueredirect") { setError("signed_out"); return; }
+      const response = await fetch(`${ADMIN_METRICS_ENDPOINT}?country=${scope}`, { redirect: "manual" });
+      if (response.type === "opaqueredirect") return fail("signed_out");
       const body = await response.json().catch(() => ({})) as AdminMetrics & { code?: AdminMetricsError };
-      if (!response.ok || !body.sites) { setError(body.code && body.code in errors ? body.code : "ga4"); return; }
-      loaded.current.set(key, body);
-      setMetrics(body);
+      if (!response.ok || !body.sites) return fail(body.code && body.code in errors ? body.code : "ga4");
+      const answer = { metrics: body, at: Date.now() };
+      saved.write(scope, answer);
+      setLoaded((current) => ({ ...current, [scope]: answer }));
+      return true;
     } catch {
-      if (!signal.aborted) setError("offline");
-    } finally {
-      if (!signal.aborted) setLoading(false);
+      return fail("offline");
     }
-  }, [days, country]);
+  }, []);
 
   useEffect(() => {
-    if (sample) return;
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
+    if (sample || started.current) return;
+    started.current = true;
+    const [jp, all] = [saved.read("jp"), saved.read("all")];
+    setLoaded({ ...(jp ? { jp } : {}), ...(all ? { all } : {}) });
+    // Japan first: it is what the page opens with. The rest follows without being asked for.
+    void load("jp").then((ok) => ok && load("all")).finally(() => setLoading(false));
   }, [load, sample]);
 
-  const shown = error ? undefined : metrics;
-  const warnings = shown ? warningsFor(shown) : [];
+  const current = sample ? { metrics: { ...sample, country }, at: 0 } : loaded[country];
+  const metrics = current?.metrics;
+  const japan = sample ?? loaded.jp?.metrics;
+  const warnings = japan ? warningsFor(japan) : [];
   const silent = new Set(warnings.map(({ id }) => id));
-  const mixed = shown && shown.previous.start <= MEASUREMENT_FIXED_ON;
-  const outcome = error ? errors[error] : !shown ? "読み込み中" : warnings.length ? "要確認" : "計測中";
+  const range = metrics ? rangeOf(period, metrics.today, metrics.firstDay) : undefined;
+  const outcome = error ? errors[error] : !metrics ? "読み込み中" : warnings.length ? "要確認" : "計測中";
   return (
     <main id="main" className={ui.page}>
+      <div className={ui.bar}>
+        <div className={ui.shell}>
+          <Choice legend="期間" name="period" options={periodIds.map((id) => [id, periods[id].label] as const)} value={period} onChange={setPeriod} />
+          <dl className={ui.range}>
+            <div><dt>集計期間</dt><dd>{range ? span(range.current) : "–"}</dd></div>
+            <div><dt>前期</dt><dd>{range?.previous ? span(range.previous) : "–"}</dd></div>
+          </dl>
+        </div>
+      </div>
+
       <section className={ui.hero} aria-labelledby="admin-title">
         <div className={ui.shell}>
           <div className={ui.intro}>
             <h1 id="admin-title">Analytics</h1>
-            <dl className={ui.period}>
-              <div><dt>集計期間</dt><dd>{shown ? span(shown.current.start, shown.current.end) : "–"}</dd></div>
-              <div><dt>前期</dt><dd>{shown ? span(shown.previous.start, shown.previous.end) : "–"}</dd></div>
-            </dl>
-            {mixed ? <p className={ui.note}>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
-            {shown?.thresholded ? <p className={ui.note}>GA4が一部の人数を非表示</p> : null}
-            <div className={ui.controls}>
-              <Choice legend="期間" name="days" options={[[28, "直近28日"], [90, "直近90日"]] as const} value={days} onChange={setDays} />
-              <Choice legend="対象" name="country" options={[["jp", "国内"], ["all", "全世界"]] as const} value={country} onChange={setCountry} />
+            <Choice legend="対象" name="country" options={[["jp", "国内"], ["all", "全世界"]] as const} value={country} onChange={setCountry} />
+            <div className={ui.notes}>
+              {range && range.current.start <= MEASUREMENT_FIXED_ON ? <p>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
+              {metrics?.thresholded ? <p>GA4が一部の人数を非表示</p> : null}
+              {current?.at ? <p>{time.format(current.at)} 更新</p> : null}
             </div>
           </div>
 
-          <div className={ui.arrival} aria-busy={loading}>
+          <div className={ui.arrival}>
             <ul className={ui.sources}>
-              {sites.map((site) => {
-                const total = shown?.sites[site.id][visitors.id];
-                return (
-                  <li key={site.id} data-site={site.id}>
-                    <a href={shown ? `#${site.id}` : undefined}>
-                      <span>{site.name}</span>
-                      {total ? <b><strong>{total.people}</strong>人</b> : <b aria-hidden="true">–</b>}
-                    </a>
-                  </li>
-                );
-              })}
+              {sites.map((site) => (
+                <li key={site.id} data-site={site.id}>
+                  <a href={metrics ? `#${site.id}` : undefined}>
+                    <span>{site.name}</span>
+                    {metrics ? <b><strong>{metrics.sites[site.id][visitors.id].people[period]}</strong>人</b> : <b aria-hidden="true">–</b>}
+                  </a>
+                </li>
+              ))}
             </ul>
-            <Threads key={shown ? "arrived" : "waiting"} silent={silent} arrived={Boolean(shown)} />
+            <Threads key={metrics ? "arrived" : "waiting"} silent={silent} arrived={Boolean(metrics)} />
             <div className={ui.outcome} data-tone={error || warnings.length ? "attention" : undefined}>
-              <div role={error ? "alert" : "status"}><h2>{loading && shown ? "読み込み中" : outcome}</h2></div>
+              <div role={error ? "alert" : "status"}><h2>{outcome}</h2></div>
               {error ? <button type="button" onClick={() => window.location.reload()}>{error === "signed_out" ? "再ログイン" : "再読み込み"}</button> : null}
-              {warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
-              {shown?.inquiries === null ? <p>問い合わせ　受付件数の取得エラー</p> : null}
+              {loading && metrics ? <p>更新中</p> : null}
+              {!error && warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
+              {japan?.inquiries === null ? <p>問い合わせ　受付件数の取得エラー</p> : null}
             </div>
           </div>
           {sample ? <p className={ui.sample}>見本データ</p> : null}
         </div>
       </section>
 
-      {shown ? (
-        <div className={ui.results} aria-busy={loading}>
-          {sites.map((site) => <SiteSection key={site.id} site={site} metrics={shown} />)}
-        </div>
-      ) : null}
-
-      <section className={ui.optOut} aria-labelledby="opt-out-title">
-        <div className={ui.shell}>
-          <h2 id="opt-out-title">計測除外</h2>
-          <div>
-            <p>ブラウザごとに設定</p>
-            <ul>
-              {sites.map(({ id, name, origin }) => (
-                <li key={id}>
-                  <a className={ui.cta} href={`${origin}/?measure=off`} target="_blank" rel="noopener noreferrer"><span>{name} を除外</span><Outlet /></a>
-                  <a className={ui.back} href={`${origin}/?measure=on`} target="_blank" rel="noopener noreferrer" aria-label={`${name} の除外を解除`}>解除</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
+      {metrics ? sites.map((site) => <SiteSection key={site.id} site={site} metrics={metrics} period={period} onPeriod={setPeriod} />) : null}
     </main>
   );
 }

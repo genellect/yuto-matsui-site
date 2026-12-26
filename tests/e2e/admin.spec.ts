@@ -34,13 +34,13 @@ for (const { name, viewport } of layouts) {
       const section = page.getByRole('region', { name: site.name, exact: true });
       for (const trigger of site.triggers) {
         const row = section.getByRole('table', { name: site.name }).getByRole('row').filter({ has: page.getByRole('rowheader', { name: trigger.label, exact: true }) });
-        await expect(row.getByText(`${sample.sites[site.id][trigger.id].people}人`, { exact: true })).toBeVisible();
+        await expect(row.getByText(`${sample.sites[site.id][trigger.id].people.d30}人`, { exact: true })).toBeVisible();
       }
     }
-    await expect(page.getByText(/^20\d\d\/\d+\/\d+〜/)).toHaveCount(2);
+    await expect(page.getByText(/^20\d\d\/\d+\/\d+〜/)).toHaveCount(2); // the period and the one before
     const regions = page.getByRole('region', { name: 'yuto-matsui.com', exact: true }).getByRole('region', { name: '地域' });
-    await expect(regions.getByRole('listitem').first()).toHaveText(`東京${sample.attributes.portfolio.region[0].people}人`);
-    for (const summary of await page.getByText('週別データ').all()) await summary.click();
+    await expect(regions.getByRole('listitem').first()).toHaveText(`東京${sample.attributes.portfolio.region.d30[0].people}人`);
+    for (const summary of await page.getByText('日別データ').all()) await summary.click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     // The shared header's wordmark is the one known entry; see accessibility.spec.ts.
@@ -60,33 +60,74 @@ test('the page itself is not measured, indexed, or shipped with the sample', asy
   expect(google).toEqual([]);
 });
 
-test('period and country reload the numbers once each and are remembered', async ({ page }) => {
-  const requests = await open(page, url => ({ body: { ...sample, days: Number(url.searchParams.get('days')), country: url.searchParams.get('country') } }));
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
-  await page.getByRole('radio', { name: '直近90日' }).check();
-  await expect.poll(() => requests.length).toBe(2);
+test('every period is on the page at once, and switching asks the server for nothing', async ({ page }) => {
+  const world: AdminMetrics = structuredClone({ ...sample, country: 'all' as const });
+  world.sites.compass.visitors.people.d7 = 987;
+  const requests = await open(page, url => ({ body: url.searchParams.get('country') === 'all' ? world : sample }));
+  // Both scopes load without being asked for, Japan first.
+  await expect.poll(() => requests).toEqual(['?country=jp', '?country=all']);
+  const visitors = page.getByRole('group', { name: 'COMPASSの閲覧者' });
+  const { people } = sample.sites.compass.visitors;
+  await expect(visitors.getByRole('button')).toHaveText([`1日${people.d1}人`, `7日${people.d7}人`, `30日${people.d30}人`, `90日${people.d90}人`, `全期間${people.all}人`]);
+  const scrolled = page.getByRole('table', { name: 'COMPASS' }).getByRole('row').filter({ hasText: '90%スクロール' });
+  for (const [label, id] of [['1日', 'd1'], ['7日', 'd7'], ['90日', 'd90'], ['全期間', 'all']] as const) {
+    await page.getByRole('radio', { name: label, exact: true }).check();
+    await expect(scrolled).toContainText(`${sample.sites.compass.scroll.people[id]}人`);
+    await expect(visitors.locator('[aria-pressed="true"]')).toContainText(label);
+  }
+  await visitors.getByRole('button', { name: /^7日/ }).click();
+  await expect(page.getByRole('radio', { name: '7日', exact: true })).toBeChecked();
   await page.getByRole('radio', { name: '全世界' }).check();
-  await expect.poll(() => requests.length).toBe(3);
-  await page.getByRole('radio', { name: '国内' }).check();
-  await page.getByRole('radio', { name: '直近28日' }).check();
-  await expect(page.getByRole('radio', { name: '直近28日' })).toBeChecked();
-  expect(requests).toEqual(['?days=28&country=jp', '?days=90&country=jp', '?days=90&country=all']);
+  await expect(visitors.getByRole('button', { name: /^7日/ })).toHaveText('7日987人');
+  expect(requests).toHaveLength(2);
 });
 
-test('silent records and an expired sign-in say what to do', async ({ page }) => {
+test('the period switch stays in reach at the end of the page', async ({ page }) => {
+  for (const { viewport } of layouts) {
+    await page.setViewportSize(viewport);
+    await open(page);
+    await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+    await page.evaluate(() => scrollTo({ top: document.querySelector('#compass')!.getBoundingClientRect().bottom + scrollY - innerHeight, behavior: 'instant' }));
+    await expect(page.getByRole('radio', { name: '全期間' })).toBeInViewport();
+    await page.getByRole('radio', { name: '全期間' }).check();
+    await page.getByRole('radio', { name: '30日', exact: true }).check();
+  }
+});
+
+test('the next visit opens with the last numbers and then refreshes them', async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')).length)).toBe(2);
+  let answer = () => {};
+  const held = new Promise<void>(resolve => { answer = resolve; });
+  const fresh = structuredClone(sample);
+  fresh.sites.portfolio.visitors.people.d30 = 4321;
+  await page.unroute(endpoint);
+  await page.route(endpoint, async route => { await held; await route.fulfill({ contentType: 'application/json', body: JSON.stringify(fresh) }); });
+  await page.reload();
+  const month = page.getByRole('group', { name: 'yuto-matsui.comの閲覧者' }).getByRole('button', { name: /^30日/ });
+  await expect(month).toHaveText(`30日${sample.sites.portfolio.visitors.people.d30}人`);
+  answer();
+  await expect(month).toHaveText('30日4321人');
+});
+
+test('silent records and an expired sign-in say what to do, and signing out leaves no numbers behind', async ({ page }) => {
   const silent: AdminMetrics = structuredClone(sample);
-  silent.sites.compass.visitors.lastRecorded = null;
+  silent.sites.compass.visitors.daily = silent.sites.compass.visitors.daily.map(() => 0);
   silent.inquiries = { ...silent.inquiries!, accepted: 2, recorded: 0 };
   let signedOut = false;
   await open(page, () => (signedOut ? { status: 403, body: { code: 'signed_out' } } : { body: silent }));
   await expect(page.getByRole('heading', { name: '要確認' })).toBeVisible();
   const health = page.getByRole('region', { name: 'Analytics', exact: true });
-  await expect(health).toContainText('COMPASS　90日以上 記録なし');
+  await expect(health).toContainText('COMPASS　記録なし');
   await expect(health).toContainText('問い合わせ　受付2件 / GA4 0件');
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')).length)).toBe(2);
   signedOut = true;
-  await page.getByRole('radio', { name: '直近90日' }).check();
+  await page.reload();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('ログインの期限切れ');
   await expect(page.getByRole('button', { name: '再ログイン' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('admin-metrics')))).toEqual([]);
 });
 
 test('every outside link of the portfolio is counted by one of its triggers', async ({ page }) => {
