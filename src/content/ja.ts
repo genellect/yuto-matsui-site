@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { FOUNDER_URL, FOUNDER_EN_URL, COMPASS_ORIGIN } from "../site";
 
 export const japaneseMetadata: Metadata = {
-  title: "Yuto Matsui / 松井優知 | Life Science Research & AI-Native Development",
+  title: "Yuto Matsui / 松井優知 | Life Science Research & AI System Development",
   description:
-    "生命科学研究とAIネイティブ開発を軸に、分子生物学研究とシステムエンジニアとしての実務に取り組むYuto Matsui / 松井優知の個人ポートフォリオ。",
+    "生命科学研究とAIシステム開発を軸に、分子生物学研究とシステムエンジニアとしての実務に取り組むYuto Matsui / 松井優知の個人ポートフォリオ。",
   alternates: {
     canonical: FOUNDER_URL,
     languages: { ja: FOUNDER_URL, en: FOUNDER_EN_URL, "x-default": FOUNDER_URL }
