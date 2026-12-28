@@ -15,7 +15,7 @@ export const japaneseMetadata: Metadata = {
     type: "profile",
     siteName: "Yuto Matsui",
     title: "Yuto Matsui / 松井優知",
-    description: "ライフサイエンス研究・AIネイティブ開発。",
+    description: "ライフサイエンス研究・AIシステム開発。",
     url: FOUNDER_URL,
     images: [
       {
@@ -29,7 +29,7 @@ export const japaneseMetadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Yuto Matsui / 松井優知",
-    description: "ライフサイエンス研究・AIネイティブ開発。",
+    description: "ライフサイエンス研究・AIシステム開発。",
     images: [`${FOUNDER_URL}images/founder-portfolio/yuto-matsui-profile-hero.webp`]
   }
 };
