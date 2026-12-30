@@ -6,10 +6,11 @@
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
+import { pages as sitePages } from '../src/pages.ts';
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((arg) => arg.startsWith('--')).map((arg) => arg.slice(2).split('=')));
 const [origin = 'http://127.0.0.1:8798', directory = 'design-review'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
-const routes = (flags.routes ?? '/,/en/,/contact/').split(',');
+const routes = flags.routes?.split(',') ?? sitePages.filter((page) => page.audience === 'public').map((page) => page.path);
 const sizes = (flags.sizes ?? '390x844,1280x720').split(',').map((size) => size.split('x').map(Number));
 const scale = Number(flags.scale ?? 1);
 const HEADER = 72;

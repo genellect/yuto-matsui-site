@@ -22,7 +22,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck && npm run build && npm run verify
       - run: npm run check:docs
-      - run: node --test tests/deployment-readiness.test.mjs tests/contact-function.test.ts tests/admin-metrics.test.ts tests/admin-function.test.ts
+      - run: node --test tests/deployment-readiness.test.mjs tests/page-contract.test.mjs tests/contact-function.test.ts tests/admin-metrics.test.ts tests/admin-function.test.ts
 
   # Decides how much of the browser suite a change needs. A pull request that touches only
   # Markdown documents or agent settings runs no browser tests; one that touches only Contact

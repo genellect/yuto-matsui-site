@@ -13,6 +13,8 @@ Next.jsのApp Routerを静的に書き出し（`output: "export"`）、Cloudflar
 | `POST /api/contact` | `functions/api/contact.ts` | — | — | — |
 | `/admin/api` | `functions/admin/api.ts` | — | — | — |
 
+ページの一覧は `src/pages.ts` が正本。sitemap、build後の検査、本番の確認、アクセシビリティのテスト、デザインの撮影は、この一覧から対象を決める。
+
 route groupごとに独立したroot layoutを持つ。ページの間で、CSSもmetadataも共有しない。
 
 ## directoryの役割
@@ -25,6 +27,7 @@ route groupごとに独立したroot layoutを持つ。ページの間で、CSS�
 | `src/shared/` | 両方の言語で使う部品（作品カード、写真フィルム、計測） |
 | `src/contact/`、`src/admin/` | そのページだけの画面とロジック |
 | `src/inherited/` | COMPASSから移したCSSと初期化script。内容と順序を保つ |
+| `src/pages.ts` | 公開するページの一覧（言語、検索、計測、対になる言語） |
 | `src/site.ts` | 公開してよい設定（origin、GA4のID、OAuthのclient ID） |
 | `functions/` | Pages Function。`src/contact/schema.ts` と `src/admin/` の一部を画面と共有する |
 | `scripts/` | build後の処理、検査、比較、素材の生成 |
@@ -55,10 +58,9 @@ route groupごとに独立したroot layoutを持つ。ページの間で、CSS�
 1. **route**：`src/app/(<name>)/<path>/` にlayoutとpageを作る。`<html lang>`、title、description、canonical、OG、robotsを明示する。
 2. **言語**：JPとENの両方に置くときは、`alternates.languages` で互いに結ぶ。
 3. **計測**：headに `LinkerUrlCleanup`、bodyの最後に `PortfolioAnalytics` を置く。
-4. **検索**：公開するページは `public/sitemap.xml` に加える。出さないページはnoindexにする。
-5. **検査**：`scripts/verify-build.mjs` に、h1、canonical、robotsの検査を加える。
-6. **テスト**：`tests/e2e/accessibility.spec.ts` の対象に加える。操作があれば専用のE2Eを書く。
-7. **導線**：ヘッダー、mobileのメニュー、フッターのどこから入れるかを決める。
-8. **転送（T3）**：apex直下の新しいpathは、Cloudflareの規則でCOMPASSへ転送される。公開前に除外が要る（[配信](systems/delivery.md#compassへの転送)）。`/en` で始まるpathは、すでに除外されている。
+4. **一覧**：`src/pages.ts` に加え、`npm run sitemap` で `public/sitemap.xml` を作り直す。ここまでの内容と食い違うと、`npm run verify` が失敗する。
+5. **テスト**：アクセシビリティは一覧から自動で対象になる。操作があれば専用のE2Eを書く。
+6. **導線**：ヘッダー、mobileのメニュー、フッターのどこから入れるかを決める。
+7. **転送（T3）**：apex直下の新しいpathは、Cloudflareの規則でCOMPASSへ転送される。公開前に除外が要る（[配信](systems/delivery.md#compassへの転送)）。`/en` で始まるpathは、すでに除外されている。
 
 Pages Functionを増やすときは、`public/_routes.json` と `scripts/verify-build.mjs` の境界も変える（T3）。
