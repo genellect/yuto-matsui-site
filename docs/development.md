@@ -13,6 +13,7 @@ npm run verify                  # out/ の検査
 npm run serve                   # out/ を127.0.0.1:8798で配信
 npm run test:e2e
 npm run check:docs              # 文書のリンク
+npm run design:capture          # デザインレビュー用の画面と実測
 node --test tests/*.test.ts tests/*.test.mjs
 ```
 
@@ -38,6 +39,8 @@ E2Eは `tests/support/responsive-fixture.ts` を使う。解析、外部フォ�
 npx playwright test tests/e2e/contact.spec.ts
 RESPONSIVE_BASE_URL=<Preview URL> npx playwright test tests/e2e/contact.spec.ts
 ```
+
+固定したversionのbrowserを取得できない環境では、`design:capture` に限り、`CHROMIUM_PATH` で手元のheadless shellを指定できる。
 
 失敗したら `test-results/` の画面とtraceを見る。CIでは `browser-evidence-<shard>` に14日残る。
 

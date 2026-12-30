@@ -23,7 +23,7 @@ description: yuto-matsui.comの見た目に触る作業の入口。JP/ENペー�
 
 ## 3. 撮る
 
-`npm run build && npm run serve` で配信し、変更前の画面を撮る。390×844と1280×720は必ず、ほかは変更が効く幅だけ。同じ位置で、変更後と並べられるようにする。
+`npm run build && npm run serve` で配信し、`npm run design:capture -- http://127.0.0.1:8798 design-review/before` で変更前を撮る。390×844と1280×720は必ず、ほかは変更が効く幅だけを `--sizes` で足す。変更後は同じ条件で `design-review/after` に撮る。
 
 ## 4. 作る
 
@@ -35,8 +35,8 @@ description: yuto-matsui.comの見た目に触る作業の入口。JP/ENペー�
 ## 5. 確かめる
 
 1. 自分で画面を見て、明らかな粗を直す。
-2. `npx playwright test tests/e2e/accessibility.spec.ts` と、関係するE2Eを通す。横のはみ出しを確かめる。
-3. `design-reviewer` agentに、狙い、変えない範囲、変更前後の画面のpathだけを渡す。実装の説明は渡さない。
+2. `npx playwright test tests/e2e/accessibility.spec.ts` と、関係するE2Eを通す。`report.json` で、対比、はみ出し、文字サイズの種類が変更前より悪くなっていないことを確かめる。
+3. `design-reviewer` agentに、狙い、変えない範囲、変更前後の画面と `report.json` のpathだけを渡す。実装の説明は渡さない。
 4. 「必須」を直して再確認する。2周で残るなら、オーナーに相談する。
 
 agentを使えない環境では、`docs/design/review.md` で自分で判定し、PRに「自己判定」と書く。
