@@ -1,7 +1,9 @@
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {pages as sitePages} from '../src/pages.ts';
 
-const pages=['/','/en/'];
+// Every page visitors can open: one that Cloudflare still redirects to COMPASS is reported here.
+const pages=sitePages.filter(page=>page.audience==='public').map(page=>page.path);
 const assets=['/robots.txt','/sitemap.xml','/images/compass-mark.svg'];
 const sha256=body=>createHash('sha256').update(body).digest('hex');
 

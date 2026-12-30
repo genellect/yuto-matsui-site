@@ -13,6 +13,7 @@ npm run verify                  # out/ の検査
 npm run serve                   # out/ を127.0.0.1:8798で配信
 npm run test:e2e
 npm run check:docs              # 文書のリンク
+npm run sitemap                 # src/pages.ts からsitemapを作り直す
 npm run design:capture          # デザインレビュー用の画面と実測
 node --test tests/*.test.ts tests/*.test.mjs
 ```
@@ -26,7 +27,7 @@ node --test tests/*.test.ts tests/*.test.mjs
 | 種類 | 見つけるもの |
 |---|---|
 | `tests/*.test.ts`（Node） | Contactと管理画面のFunction、集計 |
-| `npm run verify` | 画像の欠け、h1、canonical、noindex、Functionの境界、header |
+| `npm run verify` | 画像の欠け、`src/pages.ts` とページの食い違い（言語、h1、metadata、計測、sitemap）、Functionの境界、header |
 | `tests/e2e/`（Playwright） | 操作、送信の経路、WebGLやJavaScriptの失敗時の代替、計測、linker |
 | `tests/e2e/accessibility.spec.ts` | axeのWCAG 2.1 A/AA。`known` は既知の違反で、増えても、直したまま残しても失敗する |
 | `npm run compare` | 意図しない見た目の差 |

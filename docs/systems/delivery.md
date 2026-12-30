@@ -12,7 +12,7 @@ PR ─▶ CI verify ─▶ mainへsquash merge ─▶ Cloudflare Pagesがbuild�
 - Previewは、main以外のすべてのbranchで作られ、noindexになる。
 - mainは、PRとCI `verify` の成功を必須にして保護している。
 
-応答の `X-Portfolio-Commit` が、公開中のcommitを示す。GitHub Actionsの `Production verification` が、JPとENのcommit、静的fileの中身、HTTPの契約（`scripts/http-contract.mjs`）を本番で確かめる。静的fileは古いheaderのままcacheに残ることがあるので、中身のSHA-256で比べる。
+応答の `X-Portfolio-Commit` が、公開中のcommitを示す。GitHub Actionsの `Production verification` が、公開ページ（`src/pages.ts`）の200とcommit、静的fileの中身、HTTPの契約（`scripts/http-contract.mjs`）を本番で確かめる。静的fileは古いheaderのままcacheに残ることがあるので、中身のSHA-256で比べる。
 
 ## Pages Function
 
