@@ -1,6 +1,6 @@
 # Contactの問い合わせ履歴（D1）導入記録 — 2026-11-18
 
-[PR #24](https://github.com/genellect/yuto-matsui-site/pull/24) で、Contactの受付完了の条件を、問い合わせがD1に記録されたことに改めた。設計は [docs/contact/inquiry-history.md](../contact/inquiry-history.md) にある。導入は、同書 §6 の順序で行った。Cloudflareの変更は、オーナーがそのセッションで出した指示の範囲で行った。
+[PR #24](https://github.com/genellect/yuto-matsui-site/pull/24) で、Contactの受付完了の条件を、問い合わせがD1に記録されたことに改めた。設計は [Contact](../../systems/contact.md) にある。導入は、DBとbindingを用意し、Previewで確かめてからmergeする順序で行った。Cloudflareの変更は、オーナーがそのセッションで出した指示の範囲で行った。
 
 この記録には、件数と状態だけを書く。問い合わせの本文・名前・返信先は書かない。
 

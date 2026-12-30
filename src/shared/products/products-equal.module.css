@@ -35,7 +35,7 @@
    a shorter list ends early instead of being spaced out. */
 @media (min-width: 1001px) { .recognition { min-height: calc(var(--ledger-rows, 0) * 1.75em); } }
 /* A grand prize keeps the line's size and weight; only the result takes a narrow gold sheen.
-   Gold is used here alone, to mark an award (see docs/design-language.md). */
+   Gold is used here alone, to mark an award (see docs/design/system.md). */
 .recognition .honor { color: #dcb767; }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .recognition .honor { background: linear-gradient(100deg, #f1dba0 0%, #dcb767 55%, #cfa553 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -123,7 +123,7 @@
   .world[data-language="ja"] .product:not([data-product="cytellect"]) .title { min-height: 0; }
 }
 /* JP cards are white, as the rest of the JP page (the Work card's edge and shadow). Type, spacing and
-   shape stay as they are. Gold and silver keep their rule (see docs/design-language.md), in tones deep
+   shape stay as they are. Gold and silver keep their rule (see docs/design/system.md), in tones deep
    enough to read on white. */
 .world[data-language="ja"] .stage { background: #fff; color: #101c2b; box-shadow: 0 12px 34px rgba(40, 80, 114, .055); }
 /* The edge is drawn above the images too, so every card keeps one unbroken outline. */

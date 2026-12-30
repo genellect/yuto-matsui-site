@@ -1,5 +1,7 @@
 # 個人Contact 実装案
 
+> 過去の設計の記録。現在の仕様は [Contact](../../systems/contact.md) にある。
+
 正本: [Issue #7](https://github.com/genellect/yuto-matsui-site/issues/7)。この文書は実装前の設計で、本番の表示・挙動・Cloudflare設定はまだ変更していない。
 
 ## 1. 目的（Issue #7の要約）
@@ -57,7 +59,7 @@ yuto-matsui.com (既存Pages: yuto-matsui-site)
 
 - `src/app/(contact)/contact/` を新しいroot layoutにする。metadataはContact専用にする。本番のCOMPASS Contactは継承CSS 9本の上に作られているため、見た目を本番と同じに保つよう、JPと同じ9本を同じ順序で読み込む（このrepoの `src/inherited/styles/` はCOMPASSの同名ファイルとSHA-256が一致することを確認済み）。
 - metadata: title・descriptionは§4.3のとおり。canonical `https://yuto-matsui.com/contact/`、`robots: { index: false, follow: true }`（COMPASS Contactと同じ公開方針）、sitemapには追加しない。
-- 解析：JPと同じGA4 measurement IDでpage viewを送る（D4）。受付の完了は `contact_submit` として送る（オーナーの指示、2026-12-26、[送るイベント](../analytics-url.md#送るイベント)）。フォームの内容・入力イベントは送らない。
+- 解析：JPと同じGA4 measurement IDでpage viewを送る（D4）。受付の完了は `contact_submit` として送る（オーナーの指示、2026-12-26、[送るイベント](../../systems/analytics.md#記録するもの)）。フォームの内容・入力イベントは送らない。
 
 ### 4.2 移植するファイルと変更点
 
@@ -145,7 +147,7 @@ yuto-matsui.com (既存Pages: yuto-matsui-site)
 
 ### 6.1 処理順と応答
 
-> 2026-11-18 更新：受付の条件を「問い合わせを履歴（D1）に記録できたこと」に改めた。下の表の9・10（配送の失敗で502を返す）は、いまは使っていない。現行の処理順と応答は [問い合わせ履歴](inquiry-history.md) を正とする。
+> 2026-11-18 更新：受付の条件を「問い合わせを履歴（D1）に記録できたこと」に改めた。下の表の9・10（配送の失敗で502を返す）は、いまは使っていない。現行の処理順と応答は [問い合わせ履歴](../../systems/contact.md) を正とする。
 
 | 順 | 判定 | 失敗時 |
 |---|---|---|

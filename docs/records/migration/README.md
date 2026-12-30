@@ -6,7 +6,7 @@
 
 元repositoryは `genellect/compass`、比較基準commitは `6bb78ff59837c61fbf3322b7c4a3d43d1b5ab884`。
 2026-11-15にオーナーの本番切替指示を受け、`yuto-matsui.com` のPages接続とDNSを `yuto-matsui-site` へ移しました。新repositoryのmainが本番配信元です。
-実測、全インフラ変更、CD、検証結果、復元方法は [切替記録](deployments/2026-11-15-cutover.md) にあります。
+実測、全インフラ変更、CD、検証結果、復元方法は [切替記録](../deployments/2026-11-15-cutover.md) にあります。
 
 ## 比較
 
@@ -29,7 +29,7 @@ inline styleはブラウザーのCSSOM表現で比較し、空のstyle属性と�
 
 2026-11-15にオーナーが許容した例外: EN 390×844のinitial/scrolled画像にある座標(43,202)の赤成分1段階だけの差。本番同士の再取得でも再現した描画の揺れです。比較scriptはこの座標と成分を検証し、異なる場所や2ピクセル以上の差を許容しません。DOM・style・通信の許容差はありません。
 
-後続のGA4不具合修正では、オーナー指示により英語リンクを本番絶対URLから `/en/` に変更しています。比較ではこのhrefだけを同じ本番遷移先として扱い、Preview内の言語切替は別途E2Eで検証します。詳細は [analytics-url.md](analytics-url.md)。
+後続のGA4不具合修正では、オーナー指示により英語リンクを本番絶対URLから `/en/` に変更しています。比較ではこのhrefだけを同じ本番遷移先として扱い、Preview内の言語切替は別途E2Eで検証します。詳細は [計測](../../systems/analytics.md)。
 
 HTTPは `node scripts/http-contract.mjs check <Preview URL>` で、6URLのstatus・Location・Content-Type・Cache-Control・CORS・security policy・Linkと、robots/sitemap/IndexNowの本文SHA-256を比較します。Date、CF-Ray、Report-To等のリクエスト固有情報、転送圧縮・接続ヘッダー、CDNのcache診断は生値を保存しますが同値判定の対象にしません。Preview限定のnoindexも記録します。
 本番が返す画像preloadのLinkヘッダーを `public/_headers` に保持しています。画像の変更時はHTMLとこのヘッダーを一緒に見直してください。

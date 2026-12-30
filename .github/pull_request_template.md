@@ -4,11 +4,11 @@
 
 ## 段階
 
-<!-- 該当するものを1つ残す。迷ったら上の段階。詳細は AGENTS.md -->
+<!-- 1つ残す。定義は AGENTS.md -->
 - T0 文書・agent設定
-- T1 見た目が変わらない変更（refactor・テスト・CI・依存）
-- T2 見た目・文言・挙動・画像の変更
-- T3 Functions・headers・routes・ドメイン・DNS・redirect・secret・解析
+- T1 見た目が変わらない変更
+- T2 見た目・文言・挙動・画像
+- T3 Functions・header・転送・secret・解析設定
 
 ## 変更点
 
@@ -16,17 +16,22 @@
 
 ## 確認したこと
 
-<!-- local / CI / Preview / 本番 を分けて、実行したcommandと結果を書く -->
+<!-- 実行したcommandと結果 -->
 - local:
 - CI:
 - Preview:
 
-## 確認していないこと・残る差分
+## 確認していないこと
 
 <!-- 実行しなかった確認と理由 -->
 
-## 画面（T2のみ）
+## デザイン（T2のみ）
 
-<!-- Preview URL と、Desktop/Mobileのscreenshot（変更前・変更後） -->
+<!-- 未実施なら「未実施」と理由 -->
+- 狙い：
+- 進め方（磨く / 刷新）：
+- レビューの判定と、必須・推奨への対応：
+- Preview URL：
+- 変更前後の画面（Desktop / Mobile）：
 
 ## 復元手順（T3のみ）
