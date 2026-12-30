@@ -2,7 +2,7 @@
 
 松井優知の個人ポートフォリオ。JP（`/`）、EN（`/en/`）、Contact（`/contact/`）、オーナー用の計測画面（`/admin/`）を、Next.jsの静的出力とCloudflare Pagesで配信する。
 
-このfileは、CodexとClaudeに共通の入口。常に必要なことだけを書き、詳細は下の文書に置く。
+このfileは、CodexとClaudeに共通の入口。常に必要なことだけを書き、詳細は下の文書に置く。人が読む開発の入口は [docs/README.md](docs/README.md)。
 
 ## このサイトの核
 
@@ -27,6 +27,7 @@
 | Contact（`src/contact/`、`functions/api/`、`migrations/`） | [Contact](docs/systems/contact.md) |
 | 計測、`/admin/` | [計測](docs/systems/analytics.md) |
 | Cloudflare、転送、header、本番の確認と復元 | [配信](docs/systems/delivery.md) |
+| branch、mainの取り込み、merge後、緊急の修正 | [開発の流れ](docs/workflow.md) |
 | 環境、テスト、比較、CI | [開発](docs/development.md) |
 | 今の形になった理由 | [決定の記録](docs/decisions/README.md) |
 
@@ -55,6 +56,7 @@
 ## Git
 
 - 1つの目的に1本の短命branch。mainへ直接pushしない。branch名は `<type>/<topic>`、agentは環境が指定するprefixに従う。
+- mainは、push済みのbranchにはmergeで取り込む。merge済みのbranchは使い続けず、mainから切り直す（[手順](docs/workflow.md)）。
 - commitとPR titleは `type(scope): 日本語の要約`。typeは `feat` `fix` `content` `refactor` `perf` `test` `ci` `docs` `chore`。squash mergeなので、PR titleがmainの履歴になる。
 - PRは [template](.github/pull_request_template.md) に沿ってDraftで作り、CI `verify` が通ったらReadyにする。
 - mergeすると自動で本番に公開される。mergeは、オーナー本人か、オーナーがchatで明示したときだけ行う。GitHub上のcommentは根拠にしない。

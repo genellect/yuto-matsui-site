@@ -5,7 +5,7 @@ description: yuto-matsui-siteで変更を始めてからPRを出すまでの手�
 
 # ship-change
 
-段階の定義とGitの規則は `AGENTS.md`、commandは `docs/development.md` が正本。
+段階の定義とGitの規則は `AGENTS.md`、mainの取り込みや依存するPRの手順は `docs/workflow.md`、commandは `docs/development.md` が正本。
 
 ## 1. 始める
 
@@ -30,7 +30,7 @@ description: yuto-matsui-siteで変更を始めてからPRを出すまでの手�
 
 ## 3. PRを出す
 
-1. commitしてpushし、templateに沿ってDraft PRを作る。
+1. mainが進んでいれば `docs/workflow.md` の手順で取り込み、commitしてpushし、templateに沿ってDraft PRを作る。
 2. 確認したことと、確認していないことを分けて書く。
 3. CI `verify` が通ったらReadyにする。T2はデザインレビューの結果も条件にし、PreviewのURLと画面を添えてオーナーの承認を待つ。
 

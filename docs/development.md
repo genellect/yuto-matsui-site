@@ -18,7 +18,7 @@ npm run design:capture          # デザインレビュー用の画面と実測
 node --test tests/*.test.ts tests/*.test.mjs
 ```
 
-変更の段階と必要な確認は [AGENTS.md](../AGENTS.md) にある。
+変更の段階と必要な確認は [AGENTS.md](../AGENTS.md)、branchからmergeまでの手順は [開発の流れ](workflow.md) にある。
 
 ## テストの分担
 

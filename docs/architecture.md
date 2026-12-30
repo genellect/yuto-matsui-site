@@ -1,6 +1,20 @@
 # 構成
 
-Next.jsのApp Routerを静的に書き出し（`output: "export"`）、Cloudflare Pagesが `out/` を配信する。サーバーで動くのは、Pages Function 2本だけ。
+Next.jsのApp Routerを静的に書き出し（`output: "export"`）、Cloudflare Pagesが `out/` を配信する。サーバーで動くのは、Pages Function 2本だけ。全体の図は [開発ガイド](README.md#システム構成) にある。
+
+## 外部とのつながり
+
+| 相手 | 使い道 | 止まったとき | 詳細 |
+|---|---|---|---|
+| Cloudflare Pages | 配信とFunction | サイト全体が見られない | [配信](systems/delivery.md) |
+| D1 | 問い合わせの保存 | 受付が失敗する。入力は画面に残り、続けて失敗するとメールの連絡先を案内する | [Contact](systems/contact.md) |
+| Turnstile | 自動投稿の防止 | フォームから送れない。入力は画面に残り、メールの連絡先を案内する | 同上 |
+| Email Service | 問い合わせの通知 | 受付は続く。通知の失敗が履歴に残る | 同上 |
+| GA4 | 閲覧の記録と、管理画面の数字 | 記録と管理画面だけが止まる | [計測](systems/analytics.md) |
+| Googleログイン | 管理画面の本人確認 | 新しくログインできない | 同上 |
+| COMPASS | 旧pathの転送先と、作品のリンク先 | このサイトの表示には影響しない | [配信](systems/delivery.md#compassへの転送) |
+
+個人データを持つのは、D1と通知メールだけ。ブラウザーから直接DBやGA4のデータを読む経路はない。
 
 ## ページ
 
