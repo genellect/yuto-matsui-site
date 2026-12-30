@@ -6,11 +6,11 @@
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
-import { pages as sitePages } from '../src/pages.ts';
+import { visitorPages } from '../src/pages.ts';
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((arg) => arg.startsWith('--')).map((arg) => arg.slice(2).split('=')));
 const [origin = 'http://127.0.0.1:8798', directory = 'design-review'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
-const routes = flags.routes?.split(',') ?? sitePages.filter((page) => page.audience === 'public').map((page) => page.path);
+const routes = flags.routes?.split(',') ?? visitorPages.map((page) => page.path);
 const sizes = (flags.sizes ?? '390x844,1280x720').split(',').map((size) => size.split('x').map(Number));
 const scale = Number(flags.scale ?? 1);
 const HEADER = 72;
@@ -108,7 +108,7 @@ async function capture(browser, route, [width, height]) {
   for (let y = 0; y < full; y += height * 0.7) { await jump(y); await page.waitForTimeout(100); }
 
   const sections = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('main section, footer')].filter((element) => element.offsetHeight && !element.parentElement.closest('section'));
+    const all = [...document.querySelectorAll('main section, main article, footer')].filter((element) => element.offsetHeight && !element.parentElement.closest('section'));
     const list = all.length ? all : [document.body];
     return list.map((element) => ({ id: element.id || element.getAttribute('aria-labelledby') || element.tagName.toLowerCase(), top: element.getBoundingClientRect().top + scrollY, height: element.offsetHeight }));
   });

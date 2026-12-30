@@ -1,6 +1,6 @@
 # Founder portfolio image credits
 
-Scope: `/`, `/en/`
+Scope: `/`, `/en/`, `/blog/`
 
 The three Yuto Matsui portraits were supplied by Yuto Matsui for this portfolio.
 
@@ -33,3 +33,5 @@ JPのMedia・ENのIn the pressの写真（`public/images/founder-portfolio/press
 |---|---|---|---|
 | 東京AIハッカソン2026の受賞者の記念撮影 | 撮影者は未確認 | オーナーが提供（同じ写真が[PR TIMESのリリース](https://prtimes.jp/main/html/rd/p/000000017.000186956.html)に掲載） | オーナーが所有する写真として提供、2026-12-05 |
 | キャンプ座間のインターンシップ修了式（2024-08-23） | Kei Sasaki / U.S. Army | [army.mil article 279186](https://www.army.mil/article/279186/us_army_in_japan_team_recognizes_successful_japanese_college_intern_program) | 米陸軍の公開記事の写真。写真の右下に撮影者を表記する、2026-12-05 |
+
+`/blog/`の写真は、ポートフォリオで使用している写真（長野のポートレート、Off Hoursの将棋会館とボルダリング）を切り抜いたもの。3Dのカバー画像は、`scripts/art/render-blog-cover.py`で制作したオリジナルで、第三者の素材を含まない。

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '../support/responsive-fixture';
-import { pages } from '../../src/pages';
+import { visitorPages } from '../../src/pages';
 
 // WCAG 2.1 A/AA rules from axe-core, run on every public route at the Desktop and Mobile sizes
 // the other browser tests use. No rule is disabled.
@@ -34,7 +34,7 @@ const known: Record<string, string[]> = {
   '/contact/ Mobile': [],
 };
 
-const routes = pages.filter((page) => page.audience === 'public').map((page) => page.path);
+const routes = visitorPages.map((page) => page.path);
 const layouts = [
   { name: 'Desktop', viewport: { width: 1440, height: 900 } },
   { name: 'Mobile', viewport: { width: 390, height: 844 } },

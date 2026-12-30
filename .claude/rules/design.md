@@ -7,6 +7,7 @@ paths:
   - "src/shared/**/*.tsx"
   - "src/contact/**/*.tsx"
   - "src/admin/**/*.tsx"
+  - "src/blog/**/*.tsx"
 ---
 
 - 見た目が変わるなら、`portfolio-design` skillの流れで進める。
