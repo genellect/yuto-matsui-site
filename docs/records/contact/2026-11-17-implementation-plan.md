@@ -59,7 +59,7 @@ yuto-matsui.com (既存Pages: yuto-matsui-site)
 
 - `src/app/(contact)/contact/` を新しいroot layoutにする。metadataはContact専用にする。本番のCOMPASS Contactは継承CSS 9本の上に作られているため、見た目を本番と同じに保つよう、JPと同じ9本を同じ順序で読み込む（このrepoの `src/inherited/styles/` はCOMPASSの同名ファイルとSHA-256が一致することを確認済み）。
 - metadata: title・descriptionは§4.3のとおり。canonical `https://yuto-matsui.com/contact/`、`robots: { index: false, follow: true }`（COMPASS Contactと同じ公開方針）、sitemapには追加しない。
-- 解析：JPと同じGA4 measurement IDでpage viewを送る（D4）。受付の完了は `contact_submit` として送る（オーナーの指示、2026-12-26、[送るイベント](../../systems/analytics.md#記録するもの)）。フォームの内容・入力イベントは送らない。
+- 解析：JPと同じGA4 measurement IDでpage viewを送る（D4）。受付の完了は `contact_submit` として送る（オーナーの指示、2026-12-26、[送るイベント](../../systems/analytics.md#イベント)）。フォームの内容・入力イベントは送らない。
 
 ### 4.2 移植するファイルと変更点
 

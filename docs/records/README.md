@@ -1,12 +1,15 @@
-# 過去の証跡
+# 作業記録
 
-実施した作業と実測の記録。**現在の仕様ではない。** 書いた時点の事実を残すもので、あとから今の状態に合わせて直さない（移動したfileへのリンクだけは直す）。
+過去の移行、設定変更、検証の記録です。
 
-| 場所 | 内容 |
+> [!NOTE]
+> 記載内容は作業時点のものであり、現在の仕様とは異なる場合があります。現在の仕様は[ドキュメント一覧](../README.md#ドキュメント一覧)を参照してください。
+
+| ディレクトリ | 内容 |
 |---|---|
-| [deployments/](deployments/README.md) | 本番の切り替えと、Cloudflareの設定変更 |
-| [verification/](verification/README.md) | 移行のときの比較と、本番の実測 |
-| [migration/](migration/README.md) | COMPASSからの移植。移動元と移動先、SHA-256 |
-| [contact/](contact/2026-11-17-implementation-plan.md) | Contactの最初の設計 |
+| [`deployments/`](deployments/README.md) | 本番環境の切り替え、Cloudflareの設定変更 |
+| [`verification/`](verification/README.md) | 移行時の比較結果、本番環境の検証結果 |
+| [`migration/`](migration/README.md) | COMPASSからの移行内容、ファイルの対応表 |
+| [`contact/`](contact/2026-11-17-implementation-plan.md) | お問い合わせ機能の初期設計 |
 
-現在の仕様は [配信](../systems/delivery.md)、[Contact](../systems/contact.md)、[計測](../systems/analytics.md) にある。
+記録は、リンクの修正を除いて変更しません。
