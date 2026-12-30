@@ -25,24 +25,31 @@ function readText(header) {
   for (const element of document.querySelectorAll('body *')) {
     const nodes = [...element.childNodes].filter((node) => node.nodeType === 3 && node.textContent.trim());
     if (!nodes.length) continue;
-    const range = document.createRange();
-    range.setStartBefore(nodes[0]);
-    range.setEndAfter(nodes.at(-1));
-    const box = range.getClientRects()[0];
-    if (!box || box.width < 2 || box.height < 2 || box.top < header || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth) continue;
-    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    if (!top || !(element.contains(top) || top.contains(element))) continue;
+    // Every line counts on its own: a wrapped text can start above the viewport or cross a photo.
+    const lines = nodes.flatMap((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return [...range.getClientRects()];
+    }).filter((box) => {
+      if (box.width < 2 || box.height < 2 || box.top < header || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth) return false;
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top && (element.contains(top) || top.contains(element));
+    });
+    if (!lines.length) continue;
     const style = getComputedStyle(element);
     const color = style.color.match(/^rgba?\(([^)]+)\)$/)?.[1].split(/[\s,/]+/).map(Number);
     let opacity = 1;
     for (let node = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
     // Text painted by a gradient has no single colour to compare.
     if (!color || color[3] === 0 || opacity === 0 || style.backgroundClip === 'text' || style.visibility !== 'visible') continue;
+    let owner = element.closest('section, footer, header');
+    while (owner?.parentElement?.closest('section')) owner = owner.parentElement.closest('section');
     found.push({
+      section: owner ? owner.id || owner.getAttribute('aria-labelledby') || owner.tagName.toLowerCase() : 'page',
       text: nodes.map((node) => node.textContent.trim()).join(' ').slice(0, 40),
       name: `${element.tagName.toLowerCase()}.${(element.getAttribute('class') ?? '').split(' ')[0].replace(/__[\w-]{5}$/, '')}`,
       size: parseFloat(style.fontSize), weight: Number(style.fontWeight), color, opacity,
-      box: { x: box.x, y: box.y, width: box.width, height: box.height },
+      lines: lines.map((box) => ({ x: box.x, y: box.y, width: box.width, height: box.height })),
     });
   }
   return found;
@@ -57,6 +64,31 @@ function readTargets() {
     if (box.width >= 44 && box.height >= 44) return [];
     return [{ name: (element.getAttribute('aria-label') ?? element.textContent).trim().slice(0, 40), width: Math.round(box.width), height: Math.round(box.height) }];
   });
+}
+
+/**
+ * The lowest contrast along the text. The background is averaged over cells about one character
+ * wide, so a bright patch behind a few letters is not hidden by the rest of the line.
+ */
+function lowestContrast(item, image) {
+  const alpha = (item.color[3] ?? 1) * item.opacity;
+  let lowest = Infinity;
+  for (const line of item.lines) {
+    const cells = Math.max(1, Math.round(line.width / item.size));
+    const top = Math.floor(line.y * scale), bottom = Math.min(image.height, Math.ceil((line.y + line.height) * scale));
+    for (let cell = 0; cell < cells; cell++) {
+      const left = Math.floor((line.x + (line.width * cell) / cells) * scale);
+      const right = Math.min(image.width, Math.ceil((line.x + (line.width * (cell + 1)) / cells) * scale));
+      const sum = [0, 0, 0];
+      for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) for (let channel = 0; channel < 3; channel++) sum[channel] += image.data[(y * image.width + x) * 4 + channel];
+      const count = (bottom - top) * (right - left);
+      if (count <= 0) continue;
+      const background = sum.map((value) => value / count);
+      const text = item.color.slice(0, 3).map((value, channel) => value * alpha + background[channel] * (1 - alpha));
+      lowest = Math.min(lowest, contrast(text, background));
+    }
+  }
+  return lowest;
 }
 
 async function capture(browser, route, [width, height]) {
@@ -98,19 +130,11 @@ async function capture(browser, route, [width, height]) {
       await hide.evaluate((element) => element.remove());
       for (const item of texts) {
         fontSizes[item.size] = (fontSizes[item.size] ?? 0) + 1;
-        const sum = [0, 0, 0]; let count = 0;
-        for (let y = Math.floor(item.box.y * scale); y < (item.box.y + item.box.height) * scale && y < image.height; y++) {
-          for (let x = Math.floor(item.box.x * scale); x < (item.box.x + item.box.width) * scale && x < image.width; x++, count++) {
-            for (let channel = 0; channel < 3; channel++) sum[channel] += image.data[(y * image.width + x) * 4 + channel];
-          }
-        }
-        const background = sum.map((value) => value / count);
-        const alpha = (item.color[3] ?? 1) * item.opacity;
-        const ratio = contrast(item.color.slice(0, 3).map((value, channel) => value * alpha + background[channel] * (1 - alpha)), background);
+        const ratio = lowestContrast(item, image);
         const large = item.size >= 24 || (item.size >= 18.66 && item.weight >= 700);
         const key = `${item.name}|${item.text}`;
         if (ratio < (large ? 3 : 4.5) && !(low.get(key)?.contrast <= ratio)) {
-          low.set(key, { section: section.id, text: item.text, element: item.name, size: item.size, contrast: Number(ratio.toFixed(2)), required: large ? 3 : 4.5 });
+          low.set(key, { section: item.section, text: item.text, element: item.name, size: item.size, contrast: Number(ratio.toFixed(2)), required: large ? 3 : 4.5 });
         }
       }
     }
