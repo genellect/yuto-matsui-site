@@ -1,120 +1,181 @@
-# Contact
+# お問い合わせ
 
-`/contact/` のフォームと、受付の仕組み。受付の実装は `functions/api/contact.ts`、入力の規則は `src/contact/schema.ts` が正本。
+`/contact/`のフォームと、問い合わせAPIの仕様です。
 
-## 約束
-
-- **受付完了は、問い合わせを履歴（D1）に保存できたときだけ返す。** メール通知に失敗しても、問い合わせは失われない。
-- **黙って捨てない。** 自動投稿とみなした送信も、印を付けて残す。
-- **個人データは、D1と通知メールだけに置く。** repo、log、PR、解析には出さない。
-- COMPASSへの案内や分岐を、画面に出さない。
-
-## 流れ
-
-```text
-/contact/（静的なフォーム）
-  └─ POST /api/contact（Pages Function）
-       1. method、Content-Type、設定、Origin、bodyの大きさ（16 KiB）、入力の検証
-       2. Turnstileの検証
-       3. D1に保存 ── 失敗 ─▶ 503
-       4. 200 { ok: true }          ← ここで受付が確定する
-       5. 応答のあとでメールを送り、結果を同じ行に書く
-```
-
-## 入力
-
-| 項目 | 規則 |
+| | 実装 |
 |---|---|
-| 種類 `topic` | `work`（お仕事のご依頼）、`student`（学生からの相談） |
-| 所属 | 必須、50文字まで。仕事は会社名・所属、学生は大学名 |
-| 学年 `grade` | 学生だけ必須 |
-| お名前 | 必須、50文字まで |
-| メールアドレス | 必須、254文字まで。通知の返信先になる |
-| 本文 | 必須、1000文字まで |
+| フォーム | `src/contact/ContactForm.tsx` |
+| API | `functions/api/contact.ts` |
+| 入力検証 | `src/contact/schema.ts` |
+| データベース | `migrations/` |
 
-画面とFunctionは同じ検証を使う。知らない項目を含む送信は拒否する。種類を切り替えても、入力した内容は残す。
+## 目次
 
-## 応答と記録
+- [設計方針](#設計方針)
+- [処理の流れ](#処理の流れ)
+- [APIリファレンス](#apiリファレンス)
+- [データモデル](#データモデル)
+- [環境変数](#環境変数)
+- [運用](#運用)
+- [トラブルシューティング](#トラブルシューティング)
+- [テスト](#テスト)
 
-| 状況 | 応答 | 履歴（`disposition` / `notify_status`） |
+## 設計方針
+
+- 問い合わせをD1に保存できた場合にのみ、受付完了を返します。メール通知の失敗は、受付の結果に影響しません。
+- ボットと判定した送信も破棄せず、`spam`として保存します。
+- 個人情報はD1と通知メールにのみ保存し、ログや計測データには出力しません。
+- 画面には、COMPASSへの案内を表示しません。
+
+## 処理の流れ
+
+1. リクエストのメソッド、Content-Type、設定、Origin、サイズ、入力内容を検証します。
+2. Turnstileのトークンを検証します。
+3. 問い合わせをD1に保存します。
+4. `200`を返します。
+5. レスポンスの返却後に通知メールを送信し、結果を同じ行に記録します。
+
+## APIリファレンス
+
+### `POST /api/contact`
+
+#### リクエスト
+
+| フィールド | 必須 | 説明 |
 |---|---|---|
-| POST以外 / JSON以外 | 405 / 415 | — |
-| 設定の不足 | 503 `configuration` | — |
-| 許可していないOrigin | 403 `origin` | — |
-| 本文が大きすぎる / 壊れている | 413 / 400 | — |
-| 入力の誤り、Turnstileの失敗 | 422 | — |
-| D1に保存できない | 503 `storage` | — |
-| 受付完了、通知も成功 | 200 | `accepted` / `sent` |
-| 受付完了、通知は失敗 | 200 | `accepted` / `failed`（`notify_detail` に分類） |
-| 受付完了、通知の結果を書けない | 200 | `accepted` / `pending` |
-| 自動投稿とみなした送信 | 200 | `spam` / `skipped` |
-| Previewでの送信 | 200 | `accepted` / `skipped` |
+| `topic` | ○ | `work`（お仕事のご依頼）または`student`（学生からの相談） |
+| `affiliation` | ○ | 会社名・所属、または大学名。50文字以内 |
+| `grade` | `student`のみ | 学年 |
+| `name` | ○ | 氏名。50文字以内 |
+| `email` | ○ | 返信先。254文字以内 |
+| `details` | ○ | 本文。1,000文字以内 |
+| `requestId` | ○ | 送信ごとに生成するUUID。重複の検出に使用 |
+| `turnstileToken` | ○ | Turnstileのトークン |
+| `website` | ○ | ハニーポット。通常は空文字 |
 
-- 同じ `requestId` が再び届いても1行のままで、通知も1回だけ。
-- 失敗のあとで押し直すと、同じ内容が2行残ることがある。失うより安全なので許している。
-- logに出すのは、結果、所要時間、ランダムなidだけ。
+すべてのフィールドを文字列で送信します。`topic`が`work`の場合、`grade`は空文字とします。未定義のフィールドを含むリクエストは拒否します。リクエストの上限は16KiBです。
 
-表の定義は [`migrations/`](../../migrations/0001_contact_inquiries.sql) が正本。IP、Turnstileのtoken、User-Agentは保存しない。保存期間は無期限。
+#### レスポンス
 
-## 設定
-
-| 名前 | Production | Preview |
+| ステータス | `code` | 原因 |
 |---|---|---|
-| `CONTACT_DB`（D1 binding） | `yuto-matsui-contact` | `yuto-matsui-contact-preview` |
-| `CONTACT_MODE` | `send` | `mock`（保存だけ行い、メールは送らない） |
-| `CONTACT_TURNSTILE_SECRET_KEY`、`NEXT_PUBLIC_CONTACT_TURNSTILE_SITE_KEY` | 専用のwidget | Cloudflareのテスト用の鍵 |
-| `CONTACT_ALLOWED_HOST` | `yuto-matsui.com` | なし |
-| `CONTACT_ACCOUNT_ID`、`CONTACT_FROM`、`CONTACT_TO`、`CONTACT_EMAIL_API_TOKEN` | あり | なし |
+| `200` | — | 受付完了 |
+| `400` | `json`、`body` | リクエストの形式が不正 |
+| `403` | `origin` | 許可されていないOrigin |
+| `405` | — | `POST`以外のメソッド |
+| `413` | `body_too_large` | サイズの超過 |
+| `415` | `content_type` | JSON以外のContent-Type |
+| `422` | `validation` | 入力内容の誤り。`fieldErrors`に詳細を格納 |
+| `422` | `turnstile` | Turnstileの検証に失敗 |
+| `503` | `configuration` | 環境変数またはバインディングの不足 |
+| `503` | `storage` | D1への保存に失敗 |
 
-- メールはCloudflare Email Serviceで、確認済みの受信先1件にだけ送る。
-- 本番用のTurnstileの鍵がないと、mainのbuildは失敗する。
-- `/api/contact` には、WAFの連続アクセス制限が1本かかっている。閾値は公開の文書に書かない。
-- bindingがないと受付は503になる。新しいbindingを要求するコードは、bindingを付けてからmergeする。
+`/api/contact`には、WAFのレート制限を設定しています。
 
-## 履歴を見る
+## データモデル
 
-Cloudflareの管理画面 → D1 → `yuto-matsui-contact` → Console。
+テーブル定義は[`migrations/0001_contact_inquiries.sql`](../../migrations/0001_contact_inquiries.sql)を参照してください。
+
+| `disposition` | `notify_status` | 状態 |
+|---|---|---|
+| `accepted` | `sent` | 受付、通知ともに成功 |
+| `accepted` | `failed` | 受付は成功、通知は失敗。原因を`notify_detail`に記録 |
+| `accepted` | `pending` | 通知の処理中、または結果の記録に失敗 |
+| `accepted` | `skipped` | プレビュー環境での受付 |
+| `spam` | `skipped` | ボットと判定 |
+
+- 同じ`requestId`のリクエストは1件として扱い、通知は1回だけ送信します。
+- エラー後に再送信した場合は新しい`requestId`になるため、同じ内容が重複することがあります。
+- IPアドレス、User-Agent、Turnstileのトークンは保存しません。
+- 保存期間は無期限です。
+
+## 環境変数
+
+| 名前 | 種類 | 本番 | プレビュー |
+|---|---|---|---|
+| `CONTACT_DB` | D1バインディング | `yuto-matsui-contact` | `yuto-matsui-contact-preview` |
+| `CONTACT_MODE` | 変数 | `send` | `mock`（保存のみ） |
+| `CONTACT_ALLOWED_HOST` | 変数 | `yuto-matsui.com` | — |
+| `CONTACT_ACCOUNT_ID` | 変数 | 設定済み | — |
+| `CONTACT_FROM`、`CONTACT_TO` | 変数 | 設定済み | — |
+| `CONTACT_EMAIL_API_TOKEN` | シークレット | 設定済み | — |
+| `CONTACT_TURNSTILE_SECRET_KEY` | シークレット | 本番用キー | テスト用キー |
+| `NEXT_PUBLIC_CONTACT_TURNSTILE_SITE_KEY` | ビルド変数 | 本番用キー | テスト用キー |
+
+> [!IMPORTANT]
+> `CONTACT_DB`が設定されていない環境では、APIが`503`を返します。バインディングを追加してから、コードをデプロイしてください。
+
+`CONTACT_TO`には、Email Routingで確認済みのアドレスを指定します。本番ビルドは、Turnstileの本番用キーが未設定の場合に失敗します。
+
+## 運用
+
+### 問い合わせの確認
+
+Cloudflareダッシュボードの**D1** > **yuto-matsui-contact** > **Console**で、次のSQLを実行します。
 
 ```sql
--- 新しい順
 SELECT received_at, topic, name, email, affiliation, grade, details, notify_status
-FROM inquiries WHERE disposition = 'accepted' ORDER BY received_at DESC LIMIT 50;
-
--- 通知が届いていない可能性があるもの
-SELECT received_at, name, email, notify_status, notify_detail
-FROM inquiries WHERE disposition = 'accepted' AND notify_status <> 'sent' ORDER BY received_at DESC;
-
--- 自動投稿とみなしたもの
-SELECT received_at, name, email, details
-FROM inquiries WHERE disposition = 'spam' ORDER BY received_at DESC LIMIT 50;
+FROM inquiries
+WHERE disposition = 'accepted'
+ORDER BY received_at DESC
+LIMIT 50;
 ```
 
-**通知の失敗は、自動では知らされない。** 2つ目のSQLを定期的に見る。
+### 通知失敗の確認
 
-agentが確かめるときは、件数と状態だけを読み、本文と返信先を報告に書かない。
+> [!WARNING]
+> 通知の失敗を知らせる仕組みはありません。次のSQLを定期的に実行してください。
 
-## 不具合を調べる
+```sql
+SELECT received_at, name, email, notify_status, notify_detail
+FROM inquiries
+WHERE disposition = 'accepted' AND notify_status <> 'sent'
+ORDER BY received_at DESC;
+```
 
-コードを読む前に、[本番の状態](delivery.md#本番の状態を読む) を確かめる。
+### 誤判定の確認
 
-| 外からの確認（メールは送られない） | 正常 | 異常 |
-|---|---|---|
-| Origin `https://yuto-matsui.com` で空のJSONをPOST | 422 `validation` | 503 `configuration` は設定の不足 |
-| `yuto-matsui-site.pages.dev` に、同じoriginから空のJSONをPOST | 403 `origin` | 422なら `mock` で動いている |
+```sql
+SELECT received_at, name, email, details
+FROM inquiries
+WHERE disposition = 'spam'
+ORDER BY received_at DESC
+LIMIT 50;
+```
 
-届かないときは、GraphQL `pagesFunctionsInvocationsAdaptiveGroups` で、本番のFunctionの呼び出し数とsubrequest数を見る。
+## トラブルシューティング
 
-- 呼び出しがない：画面で止まっている。
-- subrequestが0回：Turnstileの前で拒否された。
-- subrequestが2回以上：Turnstileを通り、メールの送信まで進んだ。
-- `emailSendingAdaptive` は、届いた送信も0件と返すので使わない。
+調査の前に、[本番環境の設定](delivery.md#設定の確認)を確認します。
+
+### 疎通確認
+
+次のリクエストは、問い合わせの保存やメールの送信を行いません。
+
+```sh
+curl -i -X POST https://yuto-matsui.com/api/contact \
+  -H 'Origin: https://yuto-matsui.com' \
+  -H 'Content-Type: application/json' \
+  -d '{}'
+```
+
+| 応答 | 状態 |
+|---|---|
+| `422 validation` | 正常 |
+| `503 configuration` | 環境変数またはバインディングが不足 |
+
+### 通知メールが届かない
+
+1. [通知失敗の確認](#通知失敗の確認)のSQLを実行し、`notify_status`と`notify_detail`を確認します。
+2. 履歴に該当する行がない場合は、GraphQL Analytics APIの`pagesFunctionsInvocationsAdaptiveGroups`で、Functionの呼び出し回数を確認します。
+3. 呼び出しがない場合は、フォーム側の問題です。ブラウザのコンソールとTurnstileの表示を確認します。
+
+`emailSendingAdaptive`は、送信に成功した場合も0件を返すため、判断には使用しません。
 
 ## テスト
 
-- `node --test tests/contact-function.test.ts`：検証、応答、保存、通知、logに個人データが出ないこと。
-- `npx playwright test tests/e2e/contact.spec.ts`：入力、失敗時に入力が残ること、`contact_submit` の送信。
-- 本番のフォームから実際に送るのは、オーナーの指示があるときだけ。
+```sh
+node --test tests/contact-function.test.ts
+npx playwright test tests/e2e/contact.spec.ts
+```
 
-## 切り戻し
-
-受付のコードは、直前の正常なdeploymentへ戻す。D1とbindingは残してよく、履歴も残る。
+本番環境のフォームからのテスト送信は、オーナーの承認を得て実施します。

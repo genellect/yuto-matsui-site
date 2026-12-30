@@ -1,26 +1,42 @@
-# yuto-matsui-site 開発ガイド
+# 開発者ガイド
 
-[yuto-matsui.com](https://yuto-matsui.com/) を開発し、運用するための入口。rootの [README](../README.md) はGitHubプロフィールの複製で、開発の情報は置いていない。
+[yuto-matsui.com](https://yuto-matsui.com/)の開発・運用ドキュメントです。
 
-| 公開しているもの | 内容 |
-|---|---|
-| ポートフォリオ | JP `/`、EN `/en/` |
-| Contact | `/contact/`。問い合わせを保存し、メールで知らせる |
-| 計測の管理画面 | `/admin/`。オーナーだけが使う |
+> [!NOTE]
+> ルートの[README](../README.md)はGitHubプロフィールの複製です。開発に関する情報は、このディレクトリで管理しています。
 
-## システム構成
+## 目次
+
+- [概要](#概要)
+- [アーキテクチャ](#アーキテクチャ)
+- [技術スタック](#技術スタック)
+- [クイックスタート](#クイックスタート)
+- [環境](#環境)
+- [ドキュメント一覧](#ドキュメント一覧)
+- [トラブルシューティング](#トラブルシューティング)
+- [ライセンス](#ライセンス)
+
+## 概要
+
+| 機能 | URL | 説明 |
+|---|---|---|
+| ポートフォリオ | `/`、`/en/` | 日本語版と英語版。それぞれ独立したデザインを持つ |
+| お問い合わせ | `/contact/` | 問い合わせの受付、保存、メール通知 |
+| アクセス計測 | `/admin/` | 3サイトのGA4データを集計する管理画面。オーナー専用 |
+
+## アーキテクチャ
 
 ```mermaid
 flowchart LR
   user([訪問者・オーナー])
 
   subgraph cf[Cloudflare]
-    edge[転送の規則・WAF]
-    static[Pages<br>静的なページ]
+    edge[リダイレクト・WAF]
+    static[Pages<br>静的ページ]
     contact[Pages Function<br>/api/contact]
     admin[Pages Function<br>/admin/api]
     turnstile[Turnstile]
-    d1[(D1<br>問い合わせの履歴)]
+    d1[(D1<br>問い合わせ履歴)]
     mail[Email Service]
   end
 
@@ -33,93 +49,121 @@ flowchart LR
   edge --> static
   edge --> contact
   edge --> admin
-  edge -. 旧COMPASSのpath .-> compass
-  contact -- 1 自動投稿の確認 --> turnstile
-  contact -- 2 保存 --> d1
-  contact -- 3 通知 --> mail
+  edge -. COMPASSの旧URL .-> compass
+  contact -- ボット検証 --> turnstile
+  contact -- 保存 --> d1
+  contact -- 通知 --> mail
   mail --> inbox
   admin -- 本人確認 --> login
-  admin -- 数字を読む --> ga4
-  static -. 閲覧の記録 .-> ga4
+  admin -- 集計値の取得 --> ga4
+  static -. アクセス計測 .-> ga4
 ```
 
-ページはすべて静的なHTMLで、サーバーで動くのはPages Functionの2本だけ。詳しくは [構成](architecture.md)。
+ページは静的HTMLとしてビルドし、Cloudflare Pagesから配信します。サーバーサイドの処理は、2つのPages Functionsに限定しています。詳細は[アーキテクチャ](architecture.md)を参照してください。
 
-## 使っている技術
+## 技術スタック
 
-| 役割 | 技術 |
+| 分類 | 技術 |
 |---|---|
-| 画面 | Next.js（静的書き出し）、React、TypeScript、CSS Modules、Three.js |
-| 配信とサーバー | Cloudflare Pages、Pages Functions、D1、Turnstile、Email Service |
-| 計測 | GA4、GA4 Data API |
-| テストとCI | Node test runner、Playwright、axe、GitHub Actions |
+| フロントエンド | Next.js（Static Export）、React、TypeScript、CSS Modules、Three.js |
+| バックエンド | Cloudflare Pages Functions、D1、Email Service、Turnstile |
+| ホスティング | Cloudflare Pages |
+| 計測 | Google Analytics 4 |
+| テスト | Node.js Test Runner、Playwright、axe-core |
+| CI | GitHub Actions |
 
-versionは `package.json` と `.node-version` で固定している。
+バージョンは`package.json`と`.node-version`を参照してください。
 
-## はじめる
+## クイックスタート
 
-`.node-version` と同じversionのNodeを用意する。
+### 前提条件
 
-```sh
-git clone https://github.com/genellect/yuto-matsui-site.git
-cd yuto-matsui-site
-bash scripts/dev-bootstrap.sh
-npm run dev
-```
+- Node.js（`.node-version`と同じバージョン）
+- Bash
 
-環境変数やsecretがなくても、画面の開発とテストはできる。Pages Functionはlocalでは動かないので、処理は `node --test`、通しの動作はPreviewで確かめる。commandの一覧は [開発](development.md) にある。
+### セットアップ
+
+1. リポジトリをクローンします。
+
+   ```sh
+   git clone https://github.com/genellect/yuto-matsui-site.git
+   cd yuto-matsui-site
+   ```
+
+2. 依存パッケージと、E2Eテスト用のブラウザをインストールします。
+
+   ```sh
+   bash scripts/dev-bootstrap.sh
+   ```
+
+3. 開発サーバーを起動します。
+
+   ```sh
+   npm run dev
+   ```
+
+ローカル開発に環境変数は不要です。Pages Functionsはローカルでは動作しないため、単体テストとプレビュー環境で確認します。
+
+利用できるコマンドは[開発環境とテスト](development.md)を参照してください。
 
 ## 環境
 
-| | local | Preview | 本番 |
+| | ローカル | プレビュー | 本番 |
 |---|---|---|---|
-| 作られるとき | 手元で実行 | main以外のbranchへpush | mainへmerge |
-| 場所 | `127.0.0.1` | `*.yuto-matsui-site.pages.dev` | `yuto-matsui.com` |
-| Contact | 動かない | Preview用のDBに保存。メールは送らない | 本番のDBに保存し、メールを送る |
-| 計測 | しない | しない | する |
-| 管理画面 | ログインできない | 見本の数字 | 実際の数字 |
-| 検索 | — | noindex | ページごとの設定 |
+| URL | `127.0.0.1` | `*.yuto-matsui-site.pages.dev` | `yuto-matsui.com` |
+| デプロイ契機 | — | `main`以外のブランチへのプッシュ | `main`へのマージ |
+| 問い合わせの保存 | 非対応 | プレビュー用データベース | 本番データベース |
+| メール通知 | 非対応 | 無効 | 有効 |
+| アクセス計測 | 無効 | 無効 | 有効 |
+| 管理画面 | ログイン不可 | サンプルデータ | 実データ |
+| 検索エンジン | — | `noindex` | ページごとに設定 |
 
-## 開発の流れ
+## ドキュメント一覧
 
-1. mainの最新からbranchを切る。
-2. 変更の段階（T0〜T3）を決め、段階に合った確認をする。
-3. Draft PRを出し、CIが通ったらReadyにする。
-4. オーナーがmergeすると、自動で本番に公開される。
-5. 本番の自動確認を見届ける。
+### 開発
 
-mainの取り込み方、緊急の修正、設定やDBの変更は [開発の流れ](workflow.md) にある。
-
-## 文書
-
-| 知りたいこと | 文書 |
+| ドキュメント | 内容 |
 |---|---|
-| 誰に何を伝えるサイトか | [核と文体](product.md) |
-| ページ、directory、CSSの層、ページの足し方 | [構成](architecture.md) |
-| branch、mainの取り込み、merge、緊急の修正 | [開発の流れ](workflow.md) |
-| command、テスト、CI | [開発](development.md) |
-| 見た目の原則、値と部品、レビュー | [原則](design/principles.md)、[尺度と部品](design/system.md)、[レビュー基準](design/review.md) |
-| 問い合わせの受付、履歴の見方、不具合の調べ方 | [Contact](systems/contact.md) |
-| 記録している数字、管理画面 | [計測](systems/analytics.md) |
-| Cloudflare、転送、本番の確認、復元 | [配信](systems/delivery.md) |
-| 今の形になった理由 | [決定の記録](decisions/README.md) |
-| 過去の作業の証跡 | [records](records/README.md) |
+| [コントリビューションガイド](CONTRIBUTING.md) | ブランチ運用、プルリクエスト、リリース、緊急対応 |
+| [開発環境とテスト](development.md) | コマンド、テスト、CI |
+| [アーキテクチャ](architecture.md) | システム構成、ディレクトリ構成、ページの追加方法 |
 
-AI agentが守る規則は [AGENTS.md](../AGENTS.md) にある。人が作業するときも同じ規則を使う。
+### プロダクトとデザイン
 
-## 困ったとき
-
-| 症状 | 見るところ |
+| ドキュメント | 内容 |
 |---|---|
-| Nodeのversionが違うと言われる | `.node-version` のversionに切り替える |
-| E2Eがbrowserを見つけられない | `npx playwright install --with-deps chromium` |
-| `npm run verify` がページの食い違いで落ちる | `src/pages.ts` と対象ページのmetadata。[ページを足す](architecture.md#ページを足す) |
-| PRがmainより遅れていてmergeできない | [mainを取り込む](workflow.md#mainを取り込む) |
-| 新しいページがCOMPASSへ転送される | [COMPASSへの転送](systems/delivery.md#compassへの転送) |
-| 画像を替えたのに古いまま | [画像と動画](architecture.md#画像と動画) |
-| 問い合わせが届かない | [不具合を調べる](systems/contact.md#不具合を調べる) |
-| 本番が壊れた | [緊急の修正](workflow.md#緊急の修正) |
+| [プロダクト方針](product.md) | ポジショニング、対象読者、文章のガイドライン |
+| [デザイン原則](design/principles.md) | 設計の判断基準と進め方 |
+| [デザインシステム](design/system.md) | カラー、タイポグラフィ、レイアウト、コンポーネント |
+| [デザインレビュー](design/review.md) | レビューの手順と評価基準 |
 
-## 権利
+### 運用
 
-All rights reserved。[LICENSE](../LICENSE)、[利用許可](legal/permissions.md)、[第三者の素材](../THIRD_PARTY_NOTICES.md)。
+| ドキュメント | 内容 |
+|---|---|
+| [お問い合わせ](systems/contact.md) | API仕様、データモデル、運用手順 |
+| [アクセス計測](systems/analytics.md) | イベント仕様、管理画面、認証 |
+| [デプロイとインフラ](systems/delivery.md) | デプロイ、リダイレクト、復旧手順 |
+| [意思決定の記録](decisions/README.md) | 主要な設計判断とその理由 |
+| [作業記録](records/README.md) | 過去の移行や設定変更の記録 |
+
+AIエージェント向けの指示は[AGENTS.md](../AGENTS.md)で管理しています。
+
+## トラブルシューティング
+
+| 症状 | 対処 |
+|---|---|
+| セットアップがNode.jsのバージョンエラーで停止する | `.node-version`に記載のバージョンへ切り替えます。 |
+| E2Eテストがブラウザを検出できない | `npx playwright install --with-deps chromium`を実行します。 |
+| `npm run verify`がページ定義の不一致で失敗する | `src/pages.ts`とページのメタデータを確認します。[ページの追加](architecture.md#ページの追加)を参照してください。 |
+| `main`より遅れているためPRをマージできない | [mainの取り込み](CONTRIBUTING.md#mainの取り込み)を参照してください。 |
+| 新しいページがCOMPASSへリダイレクトされる | [COMPASSへのリダイレクト](systems/delivery.md#compassへのリダイレクト)を参照してください。 |
+| 差し替えた画像が反映されない | [画像と動画](architecture.md#画像と動画)を参照してください。 |
+| 問い合わせの通知が届かない | [お問い合わせのトラブルシューティング](systems/contact.md#トラブルシューティング)を参照してください。 |
+| 本番環境で障害が発生した | [緊急対応](CONTRIBUTING.md#緊急対応)を参照してください。 |
+
+## ライセンス
+
+Copyright (c) 2026 Yuto Matsui. All rights reserved.
+
+利用条件は[LICENSE](../LICENSE)と[利用許可](legal/permissions.md)、第三者の素材は[THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)を参照してください。

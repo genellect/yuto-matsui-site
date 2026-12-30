@@ -1,3 +1,3 @@
-# 移動しました
+# お問い合わせ
 
-現在の仕様は [Contact](../systems/contact.md) にある。
+このドキュメントは[お問い合わせ](../systems/contact.md)に移動しました。

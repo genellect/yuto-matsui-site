@@ -1,101 +1,137 @@
-# 計測
+# アクセス計測
 
-GA4で3サイト（yuto-matsui.com、Cytellect、COMPASS）の利用を記録し、オーナーは `/admin/` でまとめて見る。測定IDは `src/site.ts`、画面の項目と集計の条件は `src/admin/metrics.ts` が正本。
+Google Analytics 4（GA4）によるアクセス計測と、`/admin/`の管理画面の仕様です。yuto-matsui.com、Cytellect、COMPASSの3サイトを対象とします。
 
-## 約束
+| | 実装 |
+|---|---|
+| 計測タグ | `src/shared/analytics/PortfolioAnalytics.tsx` |
+| カスタムイベント | `src/shared/analytics/track-event.ts` |
+| 管理画面 | `src/admin/` |
+| 管理画面のAPI | `functions/admin/api.ts` |
 
-- 個人を特定できる情報、フォームの内容、入力の途中経過を送らない。
-- テスト、Preview、オーナー自身のアクセスを数えない。
-- GA4の鍵をブラウザーに渡さない。`/admin/` の画面にも、数字を埋め込まない。
+## 目次
 
-## 記録するもの
+- [設計方針](#設計方針)
+- [計測](#計測)
+- [クロスドメイン計測](#クロスドメイン計測)
+- [管理画面](#管理画面)
+- [環境変数](#環境変数)
+- [サービスアカウントキーの更新](#サービスアカウントキーの更新)
+- [トラブルシューティング](#トラブルシューティング)
+- [テスト](#テスト)
 
-GA4は `src/shared/analytics/PortfolioAnalytics.tsx` が起動する。次のときは、タグを実行しない。
+## 設計方針
 
-- 自動操作のブラウザー（`navigator.webdriver`）
-- hostnameが `yuto-matsui.com` 以外
-- `https://yuto-matsui.com/?measure=off` を開いて、計測から外したブラウザー（`?measure=on` で戻す）。設定はサイトとブラウザーごと
+- 個人を特定できる情報と、フォームの入力内容は送信しません。
+- テスト、プレビュー環境、オーナーのアクセスは計測対象から除外します。
+- GA4の認証情報はサーバー側でのみ使用します。
 
-| イベント | 送るとき | 引数 |
+## 計測
+
+### 計測の対象外
+
+次の場合、計測タグは読み込まれません。
+
+- 自動操作のブラウザ（`navigator.webdriver`が`true`）
+- `yuto-matsui.com`以外のホスト
+- 計測を無効にしたブラウザ
+
+ブラウザごとに計測を無効にするには、`https://yuto-matsui.com/?measure=off`を開きます。再び有効にする場合は、`?measure=on`を開きます。
+
+### イベント
+
+| イベント | 送信のタイミング | パラメーター |
 |---|---|---|
-| `contact_submit` | `/api/contact` が受付完了を返したとき。自動投稿とみなした送信は除く | なし |
-| ページの閲覧、90%のスクロール、外部リンク | GA4の拡張計測が自動で記録する | GA4の標準 |
+| `contact_submit` | 問い合わせの受付完了時 | なし |
+| ページビュー、90%スクロール、外部リンクのクリック | GA4の拡張計測機能により自動送信 | GA4の標準 |
 
-### イベントを足すとき
+### イベントの追加
 
-1. 「この数字で何を決めるか」を言えるものだけを足す。
-2. `src/shared/analytics/track-event.ts` の型に名前を加え、この表に書く。名前は `対象_動作` の形にする。
-3. 送る場合と送らない場合をE2Eで確かめる。
-4. `/admin/` に出すなら、`src/admin/metrics.ts` に1項目加える。記録を始める前の期間は、0ではなく「未計測」とする。
+1. 計測の目的と、結果に基づく判断を明確にします。
+2. `src/shared/analytics/track-event.ts`の型定義に、イベント名を追加します。名前は`<対象>_<動作>`の形式とします。
+3. 送信される場合とされない場合を、E2Eテストで検証します。
+4. 管理画面に表示する場合は、`src/admin/metrics.ts`に項目を追加します。
+5. 上記の[イベント](#イベント)の表を更新します。
 
-解析の設定を変えるのはT3。
+## クロスドメイン計測
 
-## サイトをまたぐ計測
+COMPASSとの間の遷移は、GA4がURLに付与する`_gl`パラメーターで同一セッションとして計測します。
 
-COMPASSとの間は、GA4がURLに付ける `_gl` で同じ訪問としてつなぐ。`LinkerUrlCleanup` は、GA4が `client_id` と `session_id` を受け取ったあとで、URLから `_gl` だけを消す。
-
-- 受け取る前には消さない。タグが止められたときは残す。
-- ほかのquery、hash、履歴は変えない。URLの整理で閲覧数を増やさない。
+`LinkerUrlCleanup`は、GA4が`client_id`と`session_id`を取得した後に、URLから`_gl`を削除します。計測タグが読み込まれない場合は削除しません。他のクエリパラメーター、ハッシュ、閲覧履歴は変更しません。
 
 ## 管理画面
 
-```text
-/admin/（静的なHTML。数字は含まない）
-  1. Googleでログイン ── 本人確認だけ。GA4の権限は求めない
-  2. /admin/api（Pages Function）── オーナーなら30日有効なcookieを渡す
-  3. 画面 ──▶ /admin/api ──▶ GA4 Data API（サービスアカウント、閲覧専用）
-  4. 画面で、1日・7日・30日・90日・全期間を集計する
-```
+### 認証
 
-- 入れるのは `ADMIN_EMAIL` のGoogleアカウント1つだけ。Functionは、決まったプロパティの読み取りしか取り次がない。
-- cookieは `__Secure-admin`（HttpOnly、Secure、SameSite=Strict、`/admin` だけ）。`ADMIN_EMAIL` か `GA4_SERVICE_ACCOUNT` を替えると、すべてのログインが無効になる。
-- 前回の数字をlocalStorageに残し、次に開いたときに先に出す。ログアウトか期限切れで消す。
-- Previewでは、「見本データ」と表示して見本の数字を出す。本番のbuildには含めない。
+1. オーナーがGoogleアカウントでログインします。
+2. `/admin/api`がIDトークンを検証し、`ADMIN_EMAIL`と一致する場合にセッションCookieを発行します。
+3. 以降のリクエストでは、サービスアカウントを使用してGA4 Data APIから集計値を取得します。
 
-### 数字の読み方
-
-- **人数**は `totalUsers`。期間ごとにGA4へ数えさせるので、日別の合計とは一致しない。
-- **期間**は昨日まで。前期は、直前の同じ長さ。
-- **国内**が標準。海外からの自動アクセスとみられる閲覧が多いため。
-- **足してよいのは、hostの違う行だけ。** ページやリンクの違う行には、同じ人が重なる。
-- **Cytellectのデモ**は、`/demo` の閲覧を「開いた」、`/demo` での `demo_step_click` を「操作した」とする。
-- 2026-12-26より前は、オーナーと自動操作のアクセスを含む。
-- 国内の閲覧が、yuto-matsui.comで3日、Cytellectで7日、COMPASSで14日ないと、記録が途絶えたことを画面に出す。
-
-### 設定
-
-Pagesの本番のsecretに、次の2つを置く。鍵の中身は、chat、PR、文書に貼らない。
-
-| 名前 | 内容 |
+| 項目 | 仕様 |
 |---|---|
-| `ADMIN_EMAIL` | ログインに使うGoogleアカウント |
-| `GA4_SERVICE_ACCOUNT` | サービスアカウントの鍵（JSON全体） |
+| Cookie | `__Secure-admin`（HttpOnly、Secure、SameSite=Strict） |
+| 有効期間 | 30日 |
+| GA4の権限 | `analytics.readonly` |
+| セッションの無効化 | `ADMIN_EMAIL`または`GA4_SERVICE_ACCOUNT`の変更 |
 
-鍵を作り直す手順：
+ログイン時に、GA4へのアクセス権限は要求しません。プレビュー環境ではサンプルデータを表示します。
 
-1. Google Cloudのプロジェクト `yuto-matsui-site` → IAM → サービスアカウント → 鍵 → 新しい鍵（JSON）。
-2. サービスアカウントが、GA4のプロパティで「閲覧者」になっていることを確かめる。
-3. Cloudflare Pagesの本番のsecretを差し替え、deployし直す。
-4. `/admin/` で数字が出ることを確かめ、古い鍵と手元のfileを消す。
+### 指標の定義
 
-### うまく出ないとき
-
-| 画面 | 直し方 |
+| 項目 | 定義 |
 |---|---|
-| サーバーの設定が未登録 | 表示された名前のsecretを登録し、deployし直す |
-| ログインの失敗 | もう一度ログインする。続くときは、端末の時刻を確かめる |
-| 許可されていないアカウント | `ADMIN_EMAIL` のアカウントで入る |
-| GA4の鍵が無効 | 鍵を作り直す |
-| GA4の閲覧権限なし | GA4で、サービスアカウントに閲覧者を付ける |
-| Google Analytics Data API が無効 | Google Cloudで有効にする |
-| GA4の利用上限 | 1時間ほど待つ |
-| GA4の取得エラー | 時間をおいて更新する。続くときは、表示された理由を調べる |
-| 接続エラー | 通信を確かめる。`accounts.google.com` と出るときは、広告ブロックを確かめる |
+| 人数 | GA4の`totalUsers`。期間ごとに集計するため、日別の合計とは一致しない |
+| 期間 | 前日までの1日、7日、30日、90日、全期間 |
+| 前期比 | 直前の同じ長さの期間との比較 |
+| 国内 | GA4の`country`が`Japan`のアクセス。既定の表示対象 |
+| Cytellectのデモ | `/demo`の閲覧と、`/demo`での`demo_step_click` |
+
+- ホスト名が異なる行は合算できます。ページやリンクが異なる行は、同じユーザーが重複するため合算しません。
+- 2026年12月26日より前のデータには、オーナーと自動操作のアクセスが含まれます。
+- 国内のアクセスが一定期間ない場合は、計測の停止として通知します。期間はyuto-matsui.comが3日、Cytellectが7日、COMPASSが14日です。
+
+## 環境変数
+
+本番環境にのみ、シークレットとして設定します。
+
+| 名前 | 説明 |
+|---|---|
+| `ADMIN_EMAIL` | 管理画面へのログインを許可するGoogleアカウント |
+| `GA4_SERVICE_ACCOUNT` | サービスアカウントキー（JSON形式） |
+
+測定IDとOAuthクライアントIDは公開情報のため、`src/site.ts`で定義しています。
+
+## サービスアカウントキーの更新
+
+> [!CAUTION]
+> サービスアカウントキーを、チャット、PR、ドキュメントに記載しないでください。
+
+1. Google Cloudのプロジェクト`yuto-matsui-site`で、**IAM と管理** > **サービス アカウント**を開き、対象のアカウントに新しいJSONキーを作成します。
+2. GA4の**管理** > **プロパティのアクセス管理**で、サービスアカウントに「閲覧者」の役割があることを確認します。
+3. Cloudflare Pagesの本番環境で、`GA4_SERVICE_ACCOUNT`を更新します。
+4. サイトを再デプロイし、管理画面にデータが表示されることを確認します。
+5. 古いキーと、ダウンロードしたファイルを削除します。
+
+## トラブルシューティング
+
+| 表示 | 原因と対処 |
+|---|---|
+| サーバーの設定が未登録 | 表示された名前のシークレットを登録し、再デプロイします。 |
+| ログインの失敗 | 再度ログインします。解消しない場合は、端末の時刻を確認します。 |
+| 許可されていないアカウント | `ADMIN_EMAIL`に設定したアカウントでログインします。 |
+| GA4の鍵が無効 | [サービスアカウントキーを更新](#サービスアカウントキーの更新)します。 |
+| GA4の閲覧権限なし | GA4で、サービスアカウントに「閲覧者」の役割を付与します。 |
+| Google Analytics Data API が無効 | Google CloudでAPIを有効にします。 |
+| GA4の利用上限 | 1時間ほど待ってから更新します。 |
+| GA4の取得エラー | 時間をおいて更新します。解消しない場合は、表示された理由を確認します。 |
+| 接続エラー | ネットワークを確認します。`accounts.google.com`と表示される場合は、広告ブロッカーの設定を確認します。 |
 
 ## テスト
 
-- `node --test tests/admin-metrics.test.ts tests/admin-function.test.ts`：集計、本人確認、取り次ぎの範囲。
-- `tests/e2e/analytics-scope.spec.ts`：タグを動かす条件と、計測から外す設定。
-- `tests/e2e/linker-url.spec.ts`：`_gl` の整理と、履歴の保持。
-- `tests/e2e/admin.spec.ts`：管理画面。
-- `node scripts/verify-live-linker.mjs`：実際のGoogleタグでの受け渡し。収集の送信は止める。
+| 対象 | テスト |
+|---|---|
+| 集計、認証、APIの範囲 | `tests/admin-metrics.test.ts`、`tests/admin-function.test.ts` |
+| 計測の対象と除外 | `tests/e2e/analytics-scope.spec.ts` |
+| `_gl`の処理 | `tests/e2e/linker-url.spec.ts` |
+| 管理画面 | `tests/e2e/admin.spec.ts` |
+| 実際の計測タグでの動作 | `node scripts/verify-live-linker.mjs` |

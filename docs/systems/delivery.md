@@ -1,95 +1,132 @@
-# 配信
+# デプロイとインフラ
 
-## 流れ
+Cloudflareの構成、デプロイ、設定変更、復旧の手順です。
 
-```text
-PR ─▶ CI verify ─▶ mainへsquash merge ─▶ Cloudflare Pagesがbuildと公開 ─▶ Production verification
- └─▶ branchごとのPreview
-```
+## 目次
 
-- Pages projectは `yuto-matsui-site`、本番branchは `main`、出力は `out`。
-- build commandは `npm run typecheck && npm run build && npm run verify`。
-- Previewは、main以外のすべてのbranchで作られ、noindexになる。
-- mainは、PRとCI `verify` の成功を必須にして保護している。
+- [デプロイ](#デプロイ)
+- [HTTPヘッダー](#httpヘッダー)
+- [リダイレクト](#リダイレクト)
+- [設定の確認](#設定の確認)
+- [設定の変更](#設定の変更)
+- [復旧](#復旧)
 
-応答の `X-Portfolio-Commit` が、公開中のcommitを示す。GitHub Actionsの `Production verification` が、公開ページ（`src/pages.ts`）の200とcommit、静的fileの中身、HTTPの契約（`scripts/http-contract.mjs`）を本番で確かめる。静的fileは古いheaderのままcacheに残ることがあるので、中身のSHA-256で比べる。
+## デプロイ
 
-## Pages Function
-
-`/api/contact` と `/admin/api` の2本だけ。`public/_routes.json` で対象を絞り、ほかは静的に配信する。`npm run verify` が境界を確かめる。
-
-## header
-
-`public/_headers` が正本。
-
-- すべての静的なpathに、`Strict-Transport-Security: max-age=31536000` と `X-Frame-Options: DENY` を付ける。
-- HSTSには `includeSubDomains` と `preload` を付けない。やめるときは、行を消す前に `max-age=0` を配信する。
-- `/` と `/en/` には、最初の画面の画像を先に読む `Link` がある。
-- Functionの応答には `_headers` が効かない。必要なheaderはFunctionで付ける。
-
-## 転送
-
-| 規則（Cloudflare） | 動き |
+| 項目 | 設定 |
 |---|---|
-| Redirect from HTTP to HTTPS | HTTPSへ301 |
-| Redirect from WWW to root | apexへ301 |
-| Canonicalize Founder aliases | `/founder*` を `/` へ301 |
-| Return COMPASS routes to pages.dev | 下記 |
-| Bulk Redirect（COMPASS側の6件） | `compass-official.pages.dev` の旧 `/founder`、`/en` をこのサイトへ301 |
+| Cloudflare Pagesのプロジェクト | `yuto-matsui-site` |
+| 本番ブランチ | `main` |
+| ビルドコマンド | `npm run typecheck && npm run build && npm run verify` |
+| 出力ディレクトリ | `out` |
+| プレビュー | `main`以外のすべてのブランチ |
 
-### COMPASSへの転送
+`main`にマージすると、Cloudflare Pagesがビルドとデプロイを行い、GitHub Actionsの`Production verification`が結果を検証します。検証項目は次のとおりです。
 
-`Return COMPASS routes to pages.dev` は、**除外したpath以外をすべて** `compass-official.pages.dev` の同じpathへ301で送る。以前このドメインで公開していたCOMPASSのURLを守るための規則。
+- 公開ページのステータスと、配信中のコミット
+- 静的ファイルの内容（SHA-256）
+- リダイレクトとHTTPヘッダー
 
-除外しているpath：
+配信中のコミットは、レスポンスヘッダー`X-Portfolio-Commit`で確認できます。
 
-- 完全一致：`/`、`/robots.txt`、`/sitemap.xml`、IndexNowの鍵、`/contact`、`/contact/`、`/api/contact`、`/admin`、`/admin/`、`/admin/api`
-- 前方一致：`/_next/`、`/images/`、`/cdn-cgi/`、`/founder`、`/en`、`/.well-known/acme-challenge/`
+## HTTPヘッダー
 
-apex直下に新しいpathを公開するときは、先に除外を加える。301はブラウザーに残るので、公開してから直すと、以前に開いた人には転送が続くことがある。
+静的ファイルのヘッダーは`public/_headers`で定義します。Pages Functionsのレスポンスには適用されないため、必要なヘッダーは各Functionで設定します。
 
-## 本番の状態を読む
+| ヘッダー | 値 |
+|---|---|
+| `Strict-Transport-Security` | `max-age=31536000` |
+| `X-Frame-Options` | `DENY` |
+| `Link` | `/`と`/en/`で、ファーストビューの画像を先読み |
 
-ContactやCloudflareに関わる作業では、コードを読む前に本番の設定をCloudflare APIで確かめる。cloud環境 `yuto-matsui-site` では、`api.cloudflare.com` への通信にtokenが自動で付く。
+> [!WARNING]
+> HSTSを無効にする場合は、ヘッダーを削除する前に`max-age=0`を配信してください。`includeSubDomains`と`preload`は、解除が難しいため使用しません。
 
-1. `GET /accounts/{id}/pages/projects/yuto-matsui-site`：環境変数の**名前と型**、`CONTACT_MODE`、binding、最新の本番deploymentがmainの先頭であること。
-2. `GET /zones/{id}/rulesets/phases/http_request_dynamic_redirect/entrypoint`：転送の規則。
-3. `GET /accounts/{id}/email/routing/addresses`：`CONTACT_TO` の受信先が確認済みであること。
-4. `POST /accounts/{id}/d1/database/{uuid}/query`：`SELECT` だけで、件数と通知の状態。
+## リダイレクト
 
-accountとzoneは、`GET /accounts` と `GET /zones` で1件ずつ返る。値、受信先、問い合わせの内容は、報告に書かない。
+| ルール | 動作 |
+|---|---|
+| Redirect from HTTP to HTTPS | HTTPSへリダイレクト |
+| Redirect from WWW to root | `www`なしのドメインへリダイレクト |
+| Canonicalize Founder aliases | `/founder*`を`/`へリダイレクト |
+| Return COMPASS routes to pages.dev | COMPASSの旧URLをリダイレクト |
+| Bulk Redirect（COMPASS側） | COMPASSの`/founder`、`/en`を、このサイトへリダイレクト |
 
-### tokenの権限
+### COMPASSへのリダイレクト
+
+このドメインは、以前COMPASSの配信に使用していました。`Return COMPASS routes to pages.dev`は、旧URLを維持するため、除外対象以外のすべてのパスを`compass-official.pages.dev`へ301リダイレクトします。
+
+除外対象のパスは次のとおりです。
+
+| 条件 | パス |
+|---|---|
+| 完全一致 | `/`、`/contact`、`/contact/`、`/api/contact`、`/admin`、`/admin/`、`/admin/api`、`/robots.txt`、`/sitemap.xml`、IndexNowのキーファイル |
+| 前方一致 | `/en`、`/_next/`、`/images/`、`/founder`、`/cdn-cgi/`、`/.well-known/acme-challenge/` |
+
+新しいパスを公開する場合は、次の手順で除外対象に追加します。
+
+1. 現在のルールの条件式を、PRに記録します。
+2. Cloudflareダッシュボードの**Rules**で、条件式に新しいパスの除外を追加します。
+3. ページを追加するPRをマージします。
+4. 新しいパスが`200`を返し、COMPASSの旧URLが引き続きリダイレクトされることを確認します。
+
+> [!IMPORTANT]
+> 除外の追加は、ページの公開前に行ってください。301リダイレクトはブラウザにキャッシュされるため、過去にアクセスしたユーザーには、変更後もリダイレクトが続く場合があります。
+
+## 設定の確認
+
+本番環境の設定は、Cloudflare APIで確認できます。
+
+| 確認項目 | エンドポイント |
+|---|---|
+| 環境変数、バインディング、最新のデプロイ | `GET /accounts/{account_id}/pages/projects/yuto-matsui-site` |
+| リダイレクトルール | `GET /zones/{zone_id}/rulesets/phases/http_request_dynamic_redirect/entrypoint` |
+| 通知先アドレスの確認状態 | `GET /accounts/{account_id}/email/routing/addresses` |
+| 問い合わせの件数と通知の状態 | `POST /accounts/{account_id}/d1/database/{database_id}/query` |
+
+環境変数の値、メールアドレス、問い合わせの内容は、PRや報告に記載しません。
+
+### APIトークン
+
+クラウド環境`yuto-matsui-site`では、`api.cloudflare.com`へのリクエストにトークンが自動的に付与されます。
 
 | 範囲 | 権限 |
 |---|---|
-| Account | Account Settings: Read、Cloudflare Pages: Edit、D1: Edit、Account Analytics: Read、Email Routing Addresses: Read、Turnstile: Read |
-| Zone | Zone: Read、Analytics: Read、Email Routing Rules: Read、DNS: Read、Zone WAF: Read、Single Redirect: Read |
+| アカウント | Account Settings: Read、Cloudflare Pages: Edit、D1: Edit、Account Analytics: Read、Email Routing Addresses: Read、Turnstile: Read |
+| ゾーン | Zone: Read、Analytics: Read、Email Routing Rules: Read、DNS: Read、Zone WAF: Read、Single Redirect: Read |
 
-- PagesとD1には書き込めるが、使い道は読み取りを既定にする。
-- zoneの設定（TLS、HSTS）、cacheとURL書き換えの規則は、この権限では読めない。
-- tokenはNetwork secretsに置き、対象をこのaccountとzoneに絞る。
-- 環境の通信先には、`*.yuto-matsui-site.pages.dev`、`cdn.playwright.dev`、`playwright.download.prss.microsoft.com` を許可する。
+- PagesとD1には書き込み権限がありますが、通常は読み取りにのみ使用します。
+- キャッシュルール、URL書き換えルール、TLSなどのゾーン設定は、この権限では取得できません。
+- 環境のネットワーク設定で、`*.yuto-matsui-site.pages.dev`、`cdn.playwright.dev`、`playwright.download.prss.microsoft.com`へのアクセスを許可します。
 
-## 設定を変える（T3）
+## 設定の変更
 
-オーナーがそのセッションのchatで明示した範囲だけで行う。
+設定の変更には、オーナーの承認が必要です。適用の順序は[インフラとデータベースの変更](../CONTRIBUTING.md#インフラとデータベースの変更)を参照してください。
 
-- 変更の前に、今の設定と復元手順をPRに書く。
-- PagesのprojectをAPIでPATCHするときは、変える項目だけを送る。前後で、ProductionとPreviewの環境変数の名前と型を比べ、差があれば止める。送らなかったsecretが消えると、値は元に戻せない。
-- 終わったら、結果を `docs/records/deployments/` に残し、この文書を今の状態に直す。
+1. 現在の設定と復旧手順を、PRに記録します。
+2. 変更を適用します。
+3. 動作を確認します。
+4. 結果を`docs/records/deployments/`に記録し、このドキュメントを更新します。
 
-## 復元
+> [!CAUTION]
+> Pagesのプロジェクト設定をAPIの`PATCH`で更新する場合は、変更する項目のみを送信してください。環境変数が失われた場合、シークレットの値は復元できません。更新の前後で、環境変数の名前と種類が一致することを確認します。
 
-| 状況 | 戻し方 |
+## 復旧
+
+| 障害 | 対処 |
 |---|---|
-| 公開したコードの不具合 | Pagesで直前の正常な本番deploymentへ戻す → 原因をrevertしてPRから公開する |
-| Functionの不具合 | 同上。D1とbindingは残してよい |
-| 転送の設定ミス | 変更前の条件に戻し、`/`、`/en/`、`/contact/`、COMPASSの旧pathを確かめる |
-| ドメインごとCOMPASSへ戻す | [切替記録](../records/deployments/2026-11-15-cutover.md) の復元手順 |
+| ページまたはPages Functionsの不具合 | Cloudflare Pagesで、直前の正常なデプロイへロールバックします。 |
+| リダイレクトの設定ミス | ルールの条件式を、変更前の内容に戻します。 |
+| ドメインの切り戻し | [切り替えの記録](../records/deployments/2026-11-15-cutover.md)に記載の手順で、COMPASSの配信に戻します。 |
 
-戻したあとは、`/`、`/en/`、`/contact/` の200と、空のJSONに対する `/api/contact` の422を確かめる。
+復旧後は、次の項目を確認します。
 
-## 残している互換file
+- `/`、`/en/`、`/contact/`が`200`を返す
+- [問い合わせAPIの応答](contact.md#疎通確認)が正常である
+- COMPASSの旧URLがリダイレクトされる
 
-`scripts/finalize-delivery.mjs` は、`/founder/`、`/founder-robots.txt`、`/founder-sitemap.xml` に同じ内容を複製する。移行前のURL書き換え規則と、旧配信への復元に備えたもの。それらが不要になったら消せる。
+コードの不具合の場合は、続けて[緊急対応](../CONTRIBUTING.md#緊急対応)の手順で`main`をリバートします。
+
+### 互換ファイル
+
+`scripts/finalize-delivery.mjs`は、`/founder/`、`/founder-robots.txt`、`/founder-sitemap.xml`に、現在のページと同じ内容を出力します。移行前のURL書き換えルールと、旧構成への切り戻しに必要です。

@@ -1,15 +1,15 @@
-# 仕組みと運用の決定
+# システムと運用に関する決定
 
-| 日付 | 決定 | 理由 |
-|---|---|---|
-| 2026-12-26 | 管理画面のGoogleログインは本人確認だけに使い、GA4はサーバーで読む（[#55](https://github.com/genellect/yuto-matsui-site/pull/55)） | GA4の権限をログインで求めると、審査前のアプリとして警告が出る |
-| 2026-12-26 | 計測はGA4に一本化し、`/admin/` で3サイトをまとめて見る（[#54](https://github.com/genellect/yuto-matsui-site/pull/54)） | 新しい記録の仕組みを増やさず、費用をかけない |
-| 2026-12-26 | 自前のイベントは `contact_submit` だけにする（[#53](https://github.com/genellect/yuto-matsui-site/pull/53)） | 成果として見る数字は、受付の完了だけ |
-| 2026-12-25 | 自動操作のブラウザーとPreviewでは、GA4を動かさない（[#51](https://github.com/genellect/yuto-matsui-site/pull/51)） | テストのアクセスが人数に混ざっていた |
-| 2026-12-22 | HSTSに `includeSubDomains` と `preload` を付けない（[#49](https://github.com/genellect/yuto-matsui-site/pull/49)） | あとから外しにくい |
-| 2026-11-19 | 見た目の比較を必須から外す（[#31](https://github.com/genellect/yuto-matsui-site/pull/31)） | 意図した変更のたびに基準を撮り直すのは無駄で、目視の方が確か |
-| 2026-11-18 | 問い合わせをD1に保存してから受付完了を返す（[#24](https://github.com/genellect/yuto-matsui-site/pull/24)） | メールだけでは、通知に失敗した問い合わせが何も残らない |
-| 2026-11-18 | 問い合わせの保存期間は無期限とし、Cloudflareの管理画面で見る | 運用を増やさない |
-| 2026-11-17 | Contactを個人サイトで完結させる（[#8](https://github.com/genellect/yuto-matsui-site/pull/8)、[設計の記録](../records/contact/2026-11-17-implementation-plan.md)） | COMPASSの窓口とは別の、個人の連絡先にする |
-| 2026-11-15 | COMPASSから独立したrepositoryとPages projectで配信する（[切替記録](../records/deployments/2026-11-15-cutover.md)） | ポートフォリオを単独で開発し、公開できるようにする |
-| 2026-11-15 | 移植したCSSは、内容と順序を変えずに `src/inherited/` に残す | 本番の見た目が、この順序に依存している |
+| 日付 | 決定 | 理由 | PR |
+|---|---|---|---|
+| 2026-12-26 | 管理画面のGoogleログインを本人確認に限定し、GA4のデータはサーバー側で取得 | GA4の権限を要求すると、未審査アプリの警告が表示されるため | [#55](https://github.com/genellect/yuto-matsui-site/pull/55) |
+| 2026-12-26 | 計測基盤をGA4に統一し、3サイトの管理画面を`/admin/`に集約 | 追加の基盤と費用を必要としないため | [#54](https://github.com/genellect/yuto-matsui-site/pull/54) |
+| 2026-12-26 | カスタムイベントを`contact_submit`に限定 | 成果指標を、問い合わせの受付完了に絞るため | [#53](https://github.com/genellect/yuto-matsui-site/pull/53) |
+| 2026-12-25 | 自動操作のブラウザとプレビュー環境を、計測対象から除外 | テストのアクセスがユーザー数に含まれていたため | [#51](https://github.com/genellect/yuto-matsui-site/pull/51) |
+| 2026-12-22 | HSTSで`includeSubDomains`と`preload`を不使用 | 適用後の解除が難しいため | [#49](https://github.com/genellect/yuto-matsui-site/pull/49) |
+| 2026-11-19 | 表示の比較テストを任意に変更 | 意図した変更のたびに、ベースラインの更新が必要になるため | [#31](https://github.com/genellect/yuto-matsui-site/pull/31) |
+| 2026-11-18 | 問い合わせをD1に保存した時点で受付完了とする | メール通知の失敗による、問い合わせの消失を防ぐため | [#24](https://github.com/genellect/yuto-matsui-site/pull/24) |
+| 2026-11-18 | 問い合わせの保存期間を無期限とし、Cloudflareダッシュボードで確認 | 運用の負担を増やさないため | [#24](https://github.com/genellect/yuto-matsui-site/pull/24) |
+| 2026-11-17 | お問い合わせ機能を、COMPASSから個人サイトに移行。[設計の記録](../records/contact/2026-11-17-implementation-plan.md) | 個人宛ての連絡先として独立させるため | [#8](https://github.com/genellect/yuto-matsui-site/pull/8) |
+| 2026-11-15 | COMPASSから独立したリポジトリと、Pagesのプロジェクトで配信。[切り替えの記録](../records/deployments/2026-11-15-cutover.md) | ポートフォリオを単独で開発、公開するため | [#1](https://github.com/genellect/yuto-matsui-site/pull/1) |
+| 2026-11-15 | 移行元のCSSを、変更せずに`src/inherited/`で維持 | 既存の表示が、CSSの内容と読み込み順に依存しているため | [#1](https://github.com/genellect/yuto-matsui-site/pull/1) |

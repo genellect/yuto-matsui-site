@@ -1,77 +1,116 @@
-# 開発
+# 開発環境とテスト
 
-## 環境
+セットアップの手順は[クイックスタート](README.md#クイックスタート)を参照してください。
 
-Nodeは `.node-version`、依存は `package-lock.json` に固定する。
+## コマンド
 
-```sh
-bash scripts/dev-bootstrap.sh   # 依存とE2E用のbrowser
-npm run dev                     # 開発server
-npm run typecheck
-npm run build                   # out/ に書き出す
-npm run verify                  # out/ の検査
-npm run serve                   # out/ を127.0.0.1:8798で配信
-npm run test:e2e
-npm run check:docs              # 文書のリンク
-npm run sitemap                 # src/pages.ts からsitemapを作り直す
-npm run design:capture          # デザインレビュー用の画面と実測
-node --test tests/*.test.ts tests/*.test.mjs
-```
-
-変更の段階と必要な確認は [AGENTS.md](../AGENTS.md)、branchからmergeまでの手順は [開発の流れ](workflow.md) にある。
-
-## テストの分担
-
-自動テストは、画面を見ても気づけない失敗を見つける。構図、印象、並びは、[デザインレビュー](design/review.md) とオーナーの目視で判断する。
-
-| 種類 | 見つけるもの |
+| コマンド | 説明 |
 |---|---|
-| `tests/*.test.ts`（Node） | Contactと管理画面のFunction、集計 |
-| `npm run verify` | 画像の欠け、`src/pages.ts` とページの食い違い（言語、h1、metadata、計測、sitemap）、Functionの境界、header |
-| `tests/e2e/`（Playwright） | 操作、送信の経路、WebGLやJavaScriptの失敗時の代替、計測、linker |
-| `tests/e2e/accessibility.spec.ts` | axeのWCAG 2.1 A/AA。`known` は既知の違反で、増えても、直したまま残しても失敗する |
-| `npm run compare` | 意図しない見た目の差 |
+| `npm run dev` | 開発サーバーを起動 |
+| `npm run typecheck` | 型チェックを実行 |
+| `npm run build` | 静的サイトを`out/`に出力 |
+| `npm run verify` | `out/`の内容を検証 |
+| `npm run serve` | `out/`を`http://127.0.0.1:8798`で配信 |
+| `npm run test:e2e` | E2Eテストを実行 |
+| `npm run compare` | 本番環境との表示の差分を検出 |
+| `npm run design:capture` | デザインレビュー用のスクリーンショットと計測値を出力 |
+| `npm run sitemap` | `src/pages.ts`から`public/sitemap.xml`を生成 |
+| `npm run check:docs` | ドキュメントのリンクを検証 |
 
-E2Eは `tests/support/responsive-fixture.ts` を使う。解析、外部フォーム、`/api/contact` への送信を止めている。
+## テスト
 
-対象を絞って実行できる。Previewに対しても使える。
+| 種類 | 対象 | 実行方法 |
+|---|---|---|
+| 単体テスト | Pages Functions、集計処理、ビルド検証 | `node --test tests/*.test.ts tests/*.test.mjs` |
+| ビルド検証 | 画像の欠損、ページ定義との整合性、Functionsの範囲、HTTPヘッダー | `npm run verify` |
+| E2Eテスト | ユーザー操作、フォーム送信、フォールバック表示、計測 | `npm run test:e2e` |
+| アクセシビリティ | WCAG 2.1 A/AA（axe-core） | `npx playwright test tests/e2e/accessibility.spec.ts` |
+| 表示の比較 | DOM、計算済みスタイル、描画結果、通信 | `npm run compare` |
+
+`verify`、E2Eテスト、表示の比較は、`npm run build`の実行後に行います。
+
+レイアウトや視覚的な品質は自動テストの対象外です。[デザインレビュー](design/review.md)で評価します。
+
+### E2Eテスト
+
+特定のファイルだけを実行する場合は、パスを指定します。
 
 ```sh
 npx playwright test tests/e2e/contact.spec.ts
-RESPONSIVE_BASE_URL=<Preview URL> npx playwright test tests/e2e/contact.spec.ts
 ```
 
-固定したversionのbrowserを取得できない環境では、`design:capture` に限り、`CHROMIUM_PATH` で手元のheadless shellを指定できる。
-
-失敗したら `test-results/` の画面とtraceを見る。CIでは `browser-evidence-<shard>` に14日残る。
-
-## 比較（`npm run compare`）
-
-本番から撮った基準と、DOM、計算済みstyle、画面、通信を比べる。必須ではない。
-
-- **使う**：見た目を変えないつもりのrefactor、依存の更新、`src/inherited/` や `src/shared/` の変更。
-- **使わない**：見た目を意図して変える変更、文書、テストだけの変更。
+プレビュー環境に対して実行する場合は、`RESPONSIVE_BASE_URL`を指定します。
 
 ```sh
-npm run compare -- check http://127.0.0.1:8798
+RESPONSIVE_BASE_URL=<プレビューURL> npx playwright test tests/e2e/contact.spec.ts
 ```
 
-- 基準（`tests/compare/baseline/`）は、使う前に本番から撮り直す。撮り直しだけのPRは作らない。差の原因を調べる前に更新しない。
-- 5つの幅、DPR 1、日本語、動きを減らした状態で撮る。3Dのcanvasは対象外なので、操作テストと目視で確かめる。
-- 許している差は、ENの390×844にある1画素の揺れと、言語切替とContactのリンク先だけ。条件はscriptにある。
+`tests/support/responsive-fixture.ts`は、計測データ、外部フォーム、`/api/contact`への送信を遮断します。新しいテストでも、このフィクスチャを使用してください。
+
+失敗時のスクリーンショットとトレースは`test-results/`に出力されます。CIでは`browser-evidence-<shard>`として14日間保存されます。
+
+### アクセシビリティテスト
+
+`accessibility.spec.ts`の`known`は、既知の違反の一覧です。新しい違反が発生した場合と、解消した違反が一覧に残っている場合に、テストが失敗します。
+
+### 表示の比較
+
+意図しない表示の変化を検出するテストです。必須ではありません。
+
+| 使用する場合 | 使用しない場合 |
+|---|---|
+| 表示を変更しないリファクタリング | 表示を意図して変更する場合 |
+| 依存パッケージの更新 | ドキュメントの変更 |
+| `src/inherited/`、`src/shared/`の変更 | テストだけの変更 |
+
+1. 本番環境からベースラインを取得します。
+
+   ```sh
+   npm run compare -- capture
+   ```
+
+2. ビルドしたサイトを配信します。
+
+   ```sh
+   npm run serve
+   ```
+
+3. 別のターミナルで比較します。
+
+   ```sh
+   npm run compare -- check http://127.0.0.1:8798
+   ```
+
+> [!IMPORTANT]
+> 差分が検出された場合は、原因を特定する前にベースラインを更新しないでください。
+
+3DのCanvasは比較の対象外です。許容する差分は`scripts/compare.mjs`で定義しています。
+
+## 環境変数
+
+ローカル開発に必須の環境変数はありません。
+
+| 名前 | 用途 |
+|---|---|
+| `RESPONSIVE_BASE_URL` | E2Eテストの対象URL |
+| `CHROMIUM_PATH` | `design:capture`で使用するChromiumのパス。Playwright標準のブラウザを取得できない環境で指定 |
+
+Cloudflare側の環境変数は、[お問い合わせ](systems/contact.md#環境変数)と[アクセス計測](systems/analytics.md#環境変数)を参照してください。
 
 ## CI
 
-`build`（browserのいらない検査）と `e2e` が並んで走り、両方が通ると `verify` が成功する。
+GitHub Actionsの`CI`ワークフローは、`build`と`e2e`を並列に実行します。必須チェックの`verify`は、両方の成功を条件とします。
 
-| PRの変更 | E2E |
+E2Eテストの範囲は、PRの変更内容から決定します。
+
+| 変更内容 | 実行するE2Eテスト |
 |---|---|
-| Markdown、`.claude/`、PR templateだけ | 省く |
-| Contactの範囲だけ | Contactと管理画面 |
-| それ以外、mainへのpush | 全件を3分割 |
+| Markdown、`.claude/`、PRテンプレートのみ | なし |
+| お問い合わせ機能のみ | お問い合わせ、管理画面 |
+| 上記以外、`main`へのプッシュ | すべて（3分割で並列実行） |
 
-## 実機で見るもの
+## 手動での確認
 
-- 写真や本文の描画、transformを変えたときは、触る前の画面を撮る。画像の読み込み完了だけでは、3Dの合成で隠れた内容に気づけない。
-- Safariに影響する変更は、WebKitかiPhoneでも見る。
-- 画面の報告には、URL、CSSの幅と高さ、DPR、commitを書く。
+- Safariに影響する変更は、WebKitまたはiPhoneの実機で確認します。
+- 画像や3D変形を変更した場合は、操作前の表示を確認します。画像の読み込み完了だけでは、描画の欠落を検出できません。
+- 確認結果には、URL、ビューポート、デバイスピクセル比、コミットを記載します。
