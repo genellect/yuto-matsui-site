@@ -22,4 +22,6 @@ The pre-cutover deployment and routing inventory is in `2026-11-15-before.json`.
 
 Actual production migration: [2026-11-15 cutover record](2026-11-15-cutover.md).
 
+Personal Contact cutover: [2026-11-17 record](2026-11-17-contact-cutover.md).
+
 Contact inquiry history (D1) rollout: [2026-11-18 record](2026-11-18-contact-history.md).
