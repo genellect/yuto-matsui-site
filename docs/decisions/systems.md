@@ -2,8 +2,8 @@
 
 | 日付 | 決定 | 理由 | PR |
 |---|---|---|---|
-| 2026-12-30 | 公開前のページを`page.preview.tsx`とし、本番環境のビルドから除外 | 長期間の別ブランチを使用せずに、プレビュー環境で開発を続けるため | — |
-| 2026-12-30 | ブログの記事を、リポジトリ内のMarkdownで管理 | 追加のサービスと管理画面を必要としないため | — |
+| 2026-12-30 | 公開前のページを`page.preview.tsx`とし、本番環境のビルドから除外 | 長期間の別ブランチを使用せずに、プレビュー環境で開発を続けるため | [#65](https://github.com/genellect/yuto-matsui-site/pull/65) |
+| 2026-12-30 | ブログの記事を、リポジトリ内のMarkdownで管理 | 追加のサービスと管理画面を必要としないため | [#65](https://github.com/genellect/yuto-matsui-site/pull/65) |
 | 2026-12-26 | 管理画面のGoogleログインを本人確認に限定し、GA4のデータはサーバー側で取得 | GA4の権限を要求すると、未審査アプリの警告が表示されるため | [#55](https://github.com/genellect/yuto-matsui-site/pull/55) |
 | 2026-12-26 | 計測基盤をGA4に統一し、3サイトの管理画面を`/admin/`に集約 | 追加の基盤と費用を必要としないため | [#54](https://github.com/genellect/yuto-matsui-site/pull/54) |
 | 2026-12-26 | カスタムイベントを`contact_submit`に限定 | 成果指標を、問い合わせの受付完了に絞るため | [#53](https://github.com/genellect/yuto-matsui-site/pull/53) |
