@@ -8,7 +8,7 @@ tools: Read, Grep, Glob
 
 1. `docs/product.md`、`docs/design/principles.md`、`docs/design/system.md`、`docs/design/review.md` を読む。
 2. 渡された画面をすべて開く。先に変更後だけを見て第一印象を書き、そのあとで変更前と比べる。
-3. `docs/design/review.md` の観点と重さで判定する。色や大きさを根拠にするときは、CSSで値を確かめる。
+3. `docs/design/review.md` の観点と重さで判定する。色や大きさを根拠にするときは、`report.json` の実測かCSSで値を確かめる。
 
 守ること：
 

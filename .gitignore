@@ -8,4 +8,5 @@ playwright-report/
 .env*
 .wrangler/
 comparison-results/
+design-review/
 .dev.vars*
