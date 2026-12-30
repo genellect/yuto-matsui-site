@@ -21,7 +21,10 @@ for (const path of documents) {
     if (/^[a-z][a-z+.-]*:/i.test(target)) continue;
     links++;
     const [file, hash] = target.split('#');
-    const destination = file ? relative('.', resolve(dirname(path), decodeURIComponent(file))) : path;
+    // GitHub also shows this file on the repository's front page, where relative links resolve from the root.
+    if (file && !file.startsWith('/') && path === 'docs/CONTRIBUTING.md') problems.push(`${path}: ${target} must start from the repository root (/...)`);
+    const from = file.startsWith('/') ? '.' : dirname(path);
+    const destination = file ? relative('.', resolve(from, decodeURIComponent(file).replace(/^\//, ''))) || '.' : path;
     if (!existsSync(destination)) problems.push(`${path}: missing ${target}`);
     else if (hash && destination.endsWith('.md') && !anchors(destination).has(decodeURIComponent(hash))) problems.push(`${path}: no heading for ${target}`);
   }
