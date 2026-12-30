@@ -1,6 +1,6 @@
 # Founder portfolio image credits
 
-Scope: `/founder/`
+Scope: `/`, `/en/`
 
 The three Yuto Matsui portraits were supplied by Yuto Matsui for this portfolio.
 

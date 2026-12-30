@@ -28,7 +28,7 @@ import { AdminError, closeSession, drawSignIn, openSession, runReports, type Adm
 import ui from "./admin.module.css";
 
 // Copy on this page is labels and values, read by one person who knows what they mean.
-// Explanations belong in docs/admin/metrics.md, which lists these errors with their fixes.
+// Explanations belong in docs/systems/analytics.md, which lists these errors with their fixes.
 const errors: Record<AdminErrorCode, string> = {
   not_configured: "サーバーの設定が未登録",
   sign_in: "ログインの失敗",

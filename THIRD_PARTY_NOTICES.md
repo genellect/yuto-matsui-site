@@ -2,7 +2,7 @@
 
 Status: Canonical Index
 Scope: Third-party software and assets used by this repository
-Last verified: 2026-11-17
+Last verified: 2026-12-30 (fonts), 2026-11-17 (other entries)
 
 The [LICENSE](LICENSE) covers only rights owned or controlled by Yuto Matsui.
 Third-party components keep their own licenses, including permissions for commercial
@@ -29,14 +29,14 @@ files and satisfy their notice/source/relinking obligations.
 
 ## Media and authorship
 
-The `next/font/google` imports in `/en/` use Manrope and Newsreader under SIL OFL 1.1.
-Their upstream notices are retained as [Manrope](docs/legal/fonts/Manrope-OFL.txt)
-and [Newsreader](docs/legal/fonts/Newsreader-OFL.txt), obtained from the
-[Google Fonts repository](https://github.com/google/fonts/tree/main/ofl) on
-2026-09-10. The website build downloads and self-hosts the font files. Include
-the applicable notices when distributing those files.
+The `next/font/google` imports in `/en/` use Geist and Geist Mono under SIL OFL 1.1.
+The [notice](docs/legal/fonts/Geist-OFL.txt) was obtained from the `geist` npm package
+(1.10.0) on 2026-12-30. The website build downloads and self-hosts the font files.
+Include the notice when distributing those files. The notices of the fonts used until
+2026-11-18, [Manrope](docs/legal/fonts/Manrope-OFL.txt) and
+[Newsreader](docs/legal/fonts/Newsreader-OFL.txt), are kept for earlier versions.
 
-- [Independent portfolio image credits](docs/founder-image-credits.md)
+- [Independent portfolio image credits](docs/legal/image-credits.md)
 - COMPASS product card background (`public/images/founder-products/compass/top.webp`): a Blender render of an original COMPASS scene using [Brushed Concrete](https://polyhaven.com/a/brushed_concrete), [Rock 06](https://polyhaven.com/a/rock_06) (Rob Tuytel) and [Qwantani Night](https://polyhaven.com/a/qwantani_night) (Greg Zaal, Jarod Guest) from Poly Haven under [CC0](https://polyhaven.com/license), and Everett Bumstead's [Serene Reflections on Rippling Water Surface](https://www.pexels.com/video/serene-reflections-on-rippling-water-surface-34435555/) footage under the [Pexels License](https://www.pexels.com/license/), edited as a reflection input. Byte-identical to COMPASS `public/habitat/night-v1/top.webp`, whose `credits.md` records these sources.
 - [Topos product image](public/images/founder-products/topos/NOTICE.md): copied from genellect/devfest2026-t167 under MIT.
 - [Cytellect product photograph](public/images/founder-products/cytellect/well-hero-provenance.json): CDC on Pexels under the Pexels License.
