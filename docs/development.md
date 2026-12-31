@@ -21,7 +21,7 @@
 
 | 種類 | 対象 | 実行方法 |
 |---|---|---|
-| 単体テスト | Pages Functions、集計処理、ビルド検証 | `node --test tests/*.test.ts tests/*.test.mjs` |
+| 単体テスト | Pages Functions、集計処理、ビルド検証、ブログの記事 | `node --test tests/*.test.ts tests/*.test.mjs` |
 | ビルド検証 | 画像の欠損、ページ定義との整合性、Functionsの範囲、HTTPヘッダー | `npm run verify` |
 | E2Eテスト | ユーザー操作、フォーム送信、フォールバック表示、計測 | `npm run test:e2e` |
 | アクセシビリティ | WCAG 2.1 A/AA（axe-core） | `npx playwright test tests/e2e/accessibility.spec.ts` |
@@ -46,6 +46,13 @@ RESPONSIVE_BASE_URL=<プレビューURL> npx playwright test tests/e2e/contact.s
 ```
 
 `tests/support/responsive-fixture.ts`は、計測データ、外部フォーム、`/api/contact`への送信を遮断します。新しいテストでも、このフィクスチャを使用してください。
+
+ブログなど、プレビュー限定のページも対象に含める場合は、`PREVIEW_PAGES=1`を指定してビルドとテストを実行します。CIのE2Eテストは、この設定で実行します。
+
+```sh
+PREVIEW_PAGES=1 npm run build
+PREVIEW_PAGES=1 npm run test:e2e
+```
 
 失敗時のスクリーンショットとトレースは`test-results/`に出力されます。CIでは`browser-evidence-<shard>`として14日間保存されます。
 
@@ -93,6 +100,7 @@ RESPONSIVE_BASE_URL=<プレビューURL> npx playwright test tests/e2e/contact.s
 | 名前 | 用途 |
 |---|---|
 | `RESPONSIVE_BASE_URL` | E2Eテストの対象URL |
+| `PREVIEW_PAGES` | `1`を指定すると、[プレビュー限定のページ](architecture.md#プレビュー限定のページ)をビルドとテストに含める |
 | `CHROMIUM_PATH` | `design:capture`で使用するChromiumのパス。Playwright標準のブラウザを取得できない環境で指定 |
 
 Cloudflare側の環境変数は、[お問い合わせ](systems/contact.md#環境変数)と[アクセス計測](systems/analytics.md#環境変数)を参照してください。

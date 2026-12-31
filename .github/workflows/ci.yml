@@ -22,7 +22,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck && npm run build && npm run verify
       - run: npm run check:docs
-      - run: node --test tests/deployment-readiness.test.mjs tests/page-contract.test.mjs tests/contact-function.test.ts tests/admin-metrics.test.ts tests/admin-function.test.ts
+      - run: node --test tests/deployment-readiness.test.mjs tests/page-contract.test.mjs tests/blog-posts.test.ts tests/contact-function.test.ts tests/admin-metrics.test.ts tests/admin-function.test.ts
 
   # Decides how much of the browser suite a change needs. A pull request that touches only
   # Markdown documents or agent settings runs no browser tests; one that touches only Contact
@@ -64,6 +64,9 @@ jobs:
     if: needs.scope.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The build job checks the production output; the browser tests also open the Preview-only pages.
+    env:
+      PREVIEW_PAGES: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +83,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run build
+      - run: npm run build && npm run verify
       - run: npx playwright test ${{ needs.scope.outputs.only }} --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: always()

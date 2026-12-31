@@ -2,6 +2,7 @@
 
 | 日付 | 決定 | 理由 | PR |
 |---|---|---|---|
+| 2026-12-30 | ブログの記事ごとに専用のカバー画像を制作し、特集1件とグリッドで構成 | 文字だけの一覧では記事の違いが伝わらず、印象に残らないため | [#65](https://github.com/genellect/yuto-matsui-site/pull/65) |
 | 2026-12-26 | 管理画面のデザインを日本語版に統一し、テキストを項目名と値に限定 | 利用者がオーナーに限られ、説明文が不要なため | [#54](https://github.com/genellect/yuto-matsui-site/pull/54) |
 | 2026-12-07 | 日本語版の受賞歴で、大会名のフォントウェイトを600に設定 | iOSのヒラギノに中間のウェイトがなく、500では細字で表示されるため | [#48](https://github.com/genellect/yuto-matsui-site/pull/48) |
 | 2026-12-06 | 日本語版の作品紹介で、cytellectを全幅で表示 | 評価の高い作品を優先し、セクションの高さを抑えるため | [#47](https://github.com/genellect/yuto-matsui-site/pull/47) |

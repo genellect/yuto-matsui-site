@@ -32,7 +32,9 @@ files and satisfy their notice/source/relinking obligations.
 The `next/font/google` imports in `/en/` use Geist and Geist Mono under SIL OFL 1.1.
 The [notice](docs/legal/fonts/Geist-OFL.txt) was obtained from the `geist` npm package
 (1.10.0) on 2026-12-30. The website build downloads and self-hosts the font files.
-Include the notice when distributing those files. The notices of the fonts used until
+`/blog/` uses Inter in the same way, under SIL OFL 1.1
+([notice](docs/legal/fonts/Inter-OFL.txt), from the `@fontsource-variable/inter` npm package).
+Include the notices when distributing those files. The notices of the fonts used until
 2026-11-18, [Manrope](docs/legal/fonts/Manrope-OFL.txt) and
 [Newsreader](docs/legal/fonts/Newsreader-OFL.txt), are kept for earlier versions.
 
