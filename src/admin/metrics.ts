@@ -1,6 +1,8 @@
 // What the admin page counts and how its days are cut. Free of browser APIs.
 
-/** GA4 property "Yuto Matsui Web", which the three sites share. Not a secret. */
+import { shortDay } from "./format.ts";
+
+/** GA4 property "Yuto Matsui Web". COMPASS records into it too and is not shown here. Not a secret. */
 export const GA4_PROPERTY_ID = "543532575";
 /** Owner, automation and missing events were corrected in production on this day. */
 export const MEASUREMENT_FIXED_ON = "2026-12-26";
@@ -31,13 +33,13 @@ export type Trigger = {
 };
 
 export type Site = {
-  id: "portfolio" | "cytellect" | "compass";
+  id: "portfolio" | "cytellect";
   name: string;
   origin: string;
   hosts: readonly string[];
   /**
    * Days since the last page view after which the site is reported as silent. Set above the
-   * longest gap seen between 2026-11-28 and 12-25 (0, 2 and 7 days) plus GA4's processing delay.
+   * longest gap seen between 2026-11-28 and 12-25 (0 and 2 days) plus GA4's processing delay.
    */
   silentAfterDays: number;
   triggers: readonly Trigger[];
@@ -83,25 +85,6 @@ export const sites: readonly Site[] = [
       { id: "download", stage: "action", label: "ダウンロード", event: "download_click" },
       { id: "consult", stage: "action", label: "導入相談", event: "consult_click" },
       { id: "contact", stage: "action", label: "問い合わせへのリンク", event: "contact_click", since: "2026-10-31" }
-    ]
-  },
-  {
-    id: "compass",
-    name: "COMPASS",
-    origin: "https://compass-official.pages.dev",
-    hosts: ["compass-official.pages.dev"],
-    silentAfterDays: 14,
-    triggers: [
-      { id: "scroll", stage: "read", label: "90%スクロール", event: "scroll" },
-      { id: "demo", stage: "interest", label: "Interactive デモ", event: "click", links: ["https://compass-interactive.pages.dev/demo"] },
-      { id: "interactive-join", stage: "interest", label: "Interactive 参加ページ", event: "click", links: ["https://compass-interactive.pages.dev/join"] },
-      { id: "film", stage: "interest", label: "紹介動画（YouTube）", event: "click", links: ["https://www.youtube.com/watch"] },
-      { id: "library", stage: "action", label: "ライブラリ登録ボタン", event: "fsl_cta_click", since: NEW_EVENTS },
-      { id: "essentials", stage: "action", label: "Essentials 申請フォーム", event: "click", links: ["https://forms.gle/sW49M329Dcets8ga9"] },
-      { id: "join", stage: "action", label: "参加登録", event: "community_join_submit", since: NEW_EVENTS },
-      { id: "contact", stage: "action", label: "問い合わせ", event: "contact_submit", since: NEW_EVENTS },
-      { id: "github", stage: "other", label: "GitHub", event: "click", links: ["https://github.com/genellect"] },
-      { id: "protopedia", stage: "other", label: "ProtoPedia", event: "click", links: ["https://protopedia.net/"] }
     ]
   }
 ];
@@ -182,8 +165,6 @@ export function lastRecorded({ daily }: TriggerMetrics, firstDay: string) {
 
 export type Warning = { id: string; text: string };
 
-const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
-
 /** What the owner should look into, from the numbers for Japan. An empty list means that records are arriving. */
 export function warningsFor(metrics: AdminMetrics): Warning[] {
   const warnings: Warning[] = [];
@@ -193,8 +174,8 @@ export function warningsFor(metrics: AdminMetrics): Warning[] {
     warnings.push({
       id: site.id,
       text: last
-        ? `${site.name}　${shortDay(last)}から記録なし（${daysBetween(last, metrics.today)}日）`
-        : `${site.name}　記録なし`
+        ? `${shortDay(last)}から記録なし（${daysBetween(last, metrics.today)}日）`
+        : "記録なし"
     });
   }
   return warnings;

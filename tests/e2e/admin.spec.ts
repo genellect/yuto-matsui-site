@@ -52,6 +52,9 @@ async function openSignedIn(page: Page, options?: Parameters<typeof open>[1]) {
   await expect.poll(() => savedKeys(page)).toBe(2);
   return server;
 }
+/** Whether the numbers are in, as the page tells it beside its title. */
+const outcome = (page: Page) => main(page).getByRole('status');
+const summary = (page: Page, name: string) => page.getByRole('region', { name: `${name}の要約` });
 /** Nothing but the door: no header, no names of sites, no numbers, in sight or in storage. */
 async function expectDoor(page: Page) {
   await expect(main(page).getByRole('button', { name: 'Google でログイン' })).toBeVisible();
@@ -70,7 +73,7 @@ for (const { name, viewport } of layouts) {
     await page.setViewportSize(viewport);
     await openSignedIn(page);
     const numbers = await expected('jp');
-    await expect(page.getByRole('heading', { name: '計測中' })).toBeVisible();
+    await expect(outcome(page)).toHaveText('更新完了');
     for (const site of sites) {
       const section = page.getByRole('region', { name: site.name, exact: true });
       for (const trigger of site.triggers) {
@@ -99,26 +102,65 @@ test('before signing in the page is a name and a button, and asks GA4 for nothin
   await expect(page.getByRole('link')).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.getByText('見本データ')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'COMPASS' })).toHaveCount(0);
+  await expect(page.getByText(/yuto-matsui\.com|Cytellect/)).toHaveCount(0);
   expect(server.calls).toBe(0);
   expect(tags).toEqual([]);
   await enter(page);
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+  await expect(summary(page, 'Cytellect')).toBeVisible();
   // Google is asked who it is and for no permission, so it has nothing to warn about.
   expect(await page.evaluate(() => Object.keys((window as any).__options).sort())).toEqual(['callback', 'client_id']);
+});
+
+test('the page opens with yesterday and the last seven days of each site, whatever the period', async ({ page }) => {
+  await openSignedIn(page);
+  const signed = (number: number) => (number > 0 ? `+${number}` : number < 0 ? `−${-number}` : '±0');
+  for (const [scope, name] of [['jp', '国内'], ['all', '全世界']] as const) {
+    await page.getByRole('radio', { name }).check();
+    const numbers = await expected(scope);
+    const weekday = new Intl.DateTimeFormat('ja-JP', { weekday: 'short', timeZone: 'UTC' }).format(Date.parse(numbers.today) - 86_400_000);
+    for (const site of sites) {
+      const { people, previous, daily } = numbers.sites[site.id].visitors;
+      const shown = summary(page, site.name);
+      const before = daily.at(-8)!;
+      for (const period of ['全期間', '30日']) {
+        await page.getByRole('radio', { name: period, exact: true }).check();
+        await expect(shown.getByText('昨日の閲覧者').locator('..')).toHaveText(`昨日の閲覧者${people.d1}人先週の${weekday}曜 ${before}人${signed(people.d1 - before)}人`);
+        await expect(shown.getByText('直近7日の閲覧者').locator('..')).toHaveText(`直近7日の閲覧者${people.d7}人前の7日 ${previous.d7}人${signed(people.d7 - previous.d7!)}人`);
+      }
+      // Each day beside the same weekday of the week before, yesterday last.
+      const days = await shown.getByRole('list', { name: '日別の閲覧者' }).getByRole('listitem').evaluateAll(items => items.map(item => item.firstElementChild!.textContent!.match(/ (\d+)人、前の週 (\d+)人$/)!.slice(1).map(Number)));
+      expect(days).toEqual(Array.from({ length: 7 }, (_, index) => [daily.at(index - 7), daily.at(index - 14)]));
+      const results = site.triggers.filter(({ stage }) => stage === 'action');
+      expect(results.length).toBeGreaterThan(0);
+      for (const { id, label } of results) {
+        const { d1, d7, d30 } = numbers.sites[site.id][id].people;
+        await expect(shown.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) })).toHaveText(`${label}${d1}人${d7}人${d30}人`);
+      }
+      const top = rankPages(numbers.pages[site.id], 'd7').filter(({ people: { d7 } }) => d7 > 0).slice(0, 3);
+      await expect(shown.getByRole('list', { name: 'ページ（直近7日）' }).getByRole('listitem')).toHaveText(top.map(({ path, people: { d7 } }) => `${path}${d7}人`));
+    }
+  }
+});
+
+test('a phone shows both sites\' numbers before anything else of either', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSignedIn(page);
+  for (const { name } of sites) for (const label of ['昨日の閲覧者', '直近7日の閲覧者']) {
+    await expect(summary(page, name).getByText(label).locator('..')).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('every period is on the page at once, and switching asks GA4 for nothing', async ({ page }) => {
   const server = await openSignedIn(page);
   const [japan, world] = await Promise.all([expected('jp'), expected('all')]);
   const calls = server.calls;
-  const visitors = page.getByRole('group', { name: 'COMPASSの閲覧者' });
-  const texts = (numbers: AdminMetrics) => periodIds.map(id => `${periods[id].label}${numbers.sites.compass.visitors.people[id]}人`);
+  const visitors = page.getByRole('group', { name: 'Cytellectの閲覧者' });
+  const texts = (numbers: AdminMetrics) => periodIds.map(id => `${periods[id].label}${numbers.sites.cytellect.visitors.people[id]}人`);
   await expect(visitors.getByRole('button')).toHaveText(texts(japan));
-  const scrolled = page.getByRole('table', { name: 'COMPASS' }).getByRole('row').filter({ hasText: '90%スクロール' });
+  const scrolled = page.getByRole('table', { name: 'Cytellect' }).getByRole('row').filter({ hasText: '90%スクロール' });
   for (const id of periodIds) {
     await page.getByRole('radio', { name: periods[id].label, exact: true }).check();
-    await expect(scrolled).toContainText(`${japan.sites.compass.scroll.people[id]}人`);
+    await expect(scrolled).toContainText(`${japan.sites.cytellect.scroll.people[id]}人`);
     await expect(visitors.locator('[aria-pressed="true"]')).toContainText(periods[id].label);
   }
   await visitors.getByRole('button', { name: /^7日/ }).click();
@@ -131,9 +173,9 @@ test('every period is on the page at once, and switching asks GA4 for nothing', 
 
 test('the pages people viewed are listed, most viewed first, and the rest on request', async ({ page }) => {
   const server = await openSignedIn(page);
-  const numbers = (await expected('jp')).pages.compass;
+  const numbers = (await expected('jp')).pages.cytellect;
   const calls = server.calls;
-  const table = page.getByRole('table', { name: 'COMPASS' });
+  const table = page.getByRole('table', { name: 'Cytellect' });
   const paths = table.getByRole('rowheader', { name: /^\// });
   const ranked = (period: (typeof periodIds)[number]) => rankPages(numbers, period).map(({ path }) => path);
   expect(numbers).toHaveLength(inventedPaths.length);
@@ -156,7 +198,7 @@ test('the period switch stays in reach at the end of the page', async ({ page })
   await openSignedIn(page);
   for (const { viewport } of layouts) {
     await page.setViewportSize(viewport);
-    await page.evaluate(() => scrollTo({ top: document.querySelector('#compass')!.getBoundingClientRect().bottom + scrollY - innerHeight, behavior: 'instant' }));
+    await page.evaluate(() => scrollTo({ top: document.querySelector('#cytellect')!.getBoundingClientRect().bottom + scrollY - innerHeight, behavior: 'instant' }));
     await expect(page.getByRole('radio', { name: '全期間' })).toBeInViewport();
     await page.getByRole('radio', { name: '全期間' }).check();
     await page.getByRole('radio', { name: '30日', exact: true }).check();
@@ -174,15 +216,22 @@ test('the next visit opens with the last numbers and refreshes them by itself', 
   server.answer = from(more);
   await page.reload();
   await expect(month).toHaveText(before);
-  await expect(main(page).getByText('更新中')).toBeVisible();
+  // While the numbers are fetched the page says so, and never that it is done.
+  await expect(outcome(page)).toHaveText('更新中');
+  await expect(main(page).getByText(/時点の数字$/)).toBeVisible();
+  await expect(main(page).getByText('更新完了')).toHaveCount(0);
   release();
   await expect(month).toHaveText(`30日${(await expected('jp', more)).sites.portfolio.visitors.people.d30}人`);
+  await expect(outcome(page)).toHaveText('更新完了');
+  await expect(main(page).getByText('更新中')).toHaveCount(0);
 });
 
 test('a site without records is reported', async ({ page }) => {
-  await openSignedIn(page, { answer: from(visits.filter(({ host }) => host !== 'compass-official.pages.dev')) });
-  await expect(page.getByRole('heading', { name: '要確認' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Analytics', exact: true })).toContainText('COMPASS　記録なし');
+  await openSignedIn(page, { answer: from(visits.filter(({ host }) => !sites[1].hosts.includes(host))) });
+  await expect(outcome(page)).toHaveText('要確認');
+  await expect(main(page).getByText(/ 更新完了$/)).toBeVisible();
+  await expect(summary(page, 'Cytellect').getByText('記録なし', { exact: true })).toBeVisible();
+  await expect(summary(page, 'yuto-matsui.com').getByText('記録なし')).toHaveCount(0);
 });
 
 test('the numbers go with the session: signing out and an ended session leave only the door', async ({ page }) => {
@@ -219,11 +268,11 @@ test('a failed refresh keeps the last numbers and can be repeated', async ({ pag
   server.answer = refusal(502, 'ga4_permission', '403 PERMISSION_DENIED');
   await page.reload();
   await expect(main(page).getByRole('alert')).toHaveText('GA4の閲覧権限なし403 PERMISSION_DENIED');
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+  await expect(summary(page, 'Cytellect')).toBeVisible();
   server.answer = from(visits);
   await main(page).getByRole('button', { name: '更新' }).click();
   await expect(main(page).getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '計測中' })).toBeVisible();
+  await expect(outcome(page)).toHaveText('更新完了');
 });
 
 test('a failure before any number shows its reason, and can be repeated', async ({ page }) => {
@@ -232,7 +281,7 @@ test('a failure before any number shows its reason, and can be repeated', async 
   await expect(main(page).getByRole('alert')).toHaveText('GA4の鍵が無効400 invalid_grant');
   server.answer = from(visits);
   await main(page).getByRole('button', { name: '更新' }).click();
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+  await expect(summary(page, 'Cytellect')).toBeVisible();
 });
 
 test('a refused sign-in shows its reason and can be tried again', async ({ page }) => {
@@ -242,7 +291,7 @@ test('a refused sign-in shows its reason and can be tried again', async ({ page 
   await expect(main(page).getByRole('alert')).toHaveText('許可されていないアカウント');
   server.signIn = null;
   await enter(page);
-  await expect(page.getByRole('heading', { name: 'COMPASS', exact: true })).toBeVisible();
+  await expect(summary(page, 'Cytellect')).toBeVisible();
 });
 
 test('without Google\'s script the page says what is missing', async ({ page }) => {
