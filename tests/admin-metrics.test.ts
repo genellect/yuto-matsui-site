@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { collect, type Report } from "../src/admin/collect.ts";
 import { AdminError, runReports } from "../src/admin/client.ts";
-import { lastRecorded, rangeOf, sites, todayInTokyo, warningsFor, type AdminMetrics, type CountryScope } from "../src/admin/metrics.ts";
+import { lastRecorded, rangeOf, rankPages, sites, todayInTokyo, warningsFor, type AdminMetrics, type CountryScope } from "../src/admin/metrics.ts";
 import { answerFrom, type Visit } from "./support/fake-ga4.ts";
 
 // No test reaches Google: reports are answered from invented visits.
@@ -37,7 +37,8 @@ describe("the numbers", () => {
       { ...app, event: "page_view", path: "/demo", person: "c", day: "2027-01-19" },
       { ...app, event: "page_view", path: "/", person: "a", day: "2027-01-19" }
     ]);
-    const { visitors, "demo-open": open, "demo-use": use } = metrics.sites.cytellect;
+    const { visitors, "demo-use": use } = metrics.sites.cytellect;
+    const open = metrics.pages.cytellect.find(({ path }) => path === "/demo")!;
     assert.deepEqual([visitors.people.d1, open.people.d1, use.people.d1], [3, 2, 1]);
   });
 
@@ -47,6 +48,39 @@ describe("the numbers", () => {
     assert.equal(metrics.sites.portfolio.github.people.d7, 1);
     assert.equal(metrics.sites.portfolio.cytellect.people.d7, 1);
     assert.equal(metrics.sites.portfolio.topos.people.d7, 0);
+  });
+
+  test("the same link on two sites is counted for the site it was clicked on", async () => {
+    const click = (host: string, link: string, person: string) => ({ host, event: "click", link, person, day: "2027-01-19" });
+    const metrics = await load([
+      click("yuto-matsui.com", "https://github.com/genellect", "a"),
+      click("compass-official.pages.dev", "https://github.com/genellect/compass", "b"), click("compass-official.pages.dev", "https://github.com/genellect", "c"),
+      // Links of one site are not links of the other.
+      click("yuto-matsui.com", "https://protopedia.net/prototype/1", "a"), click("compass-official.pages.dev", "https://www.instagram.com/n.m.w.314", "b")
+    ]);
+    const clicked = (id: "portfolio" | "compass") => Object.entries(metrics.sites[id]).filter(([, { people }]) => people.d1).map(([name, { people }]) => `${name} ${people.d1}`);
+    assert.deepEqual(clicked("portfolio"), ["github 1"]);
+    assert.deepEqual(clicked("compass"), ["github 2"]);
+  });
+
+  test("every recorded page is listed by itself, a person counting once on each", async () => {
+    const view = (path: string, person: string, day: string, host = "yuto-matsui.com") => ({ host, event: "page_view", path, person, day });
+    const metrics = await load([
+      view("/", "a", "2027-01-19"), view("/", "a", "2027-01-18"), view("/", "b", "2027-01-10"), view("/contact/", "a", "2027-01-19"), view("/en/", "c", "2027-01-12"), view("/en/", "d", "2027-01-11"),
+      view("(not set)", "e", "2027-01-19"), { ...view("/en/", "a", "2027-01-19"), event: "scroll" },
+      view("/plan", "a", "2026-10-20", "cytellect.vercel.app"), view("/plan", "b", "2026-11-20", "cytellect.app")
+    ]);
+    const { portfolio, cytellect, compass } = metrics.pages;
+    assert.deepEqual(portfolio.map(({ path, people }) => [path, people.d1, people.d7, people.d30, people.all]), [["/", 1, 1, 2, 2], ["/contact/", 1, 1, 1, 1], ["/en/", 0, 0, 2, 2]]);
+    assert.deepEqual([portfolio[2].previous.d7, portfolio[2].previous.all], [2, null]);
+    assert.equal(portfolio[0].daily.length, metrics.sites.portfolio.visitors.daily.length);
+    assert.deepEqual(portfolio[0].daily.slice(-3), [0, 1, 1]);
+    // People on two pages are in both, so the pages are not a sum of the visitors.
+    assert.equal(metrics.sites.portfolio.visitors.people.d1, 2);
+    assert.deepEqual(cytellect.map(({ path, people }) => [path, people.d90, people.all]), [["/plan", 1, 2]]);
+    assert.deepEqual(compass, []);
+    assert.deepEqual(rankPages(portfolio, "d30").map(({ path }) => path), ["/", "/en/", "/contact/"]);
+    assert.deepEqual(rankPages(portfolio, "d1").map(({ path }) => path), ["/", "/contact/", "/en/"]);
   });
 
   test("Cytellect's former address counts, and Preview hosts do not", async () => {

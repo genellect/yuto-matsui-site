@@ -71,12 +71,18 @@ export const sites: readonly Site[] = [
     silentAfterDays: 7,
     triggers: [
       { id: "scroll", stage: "read", label: "LP 90%スクロール", event: "scroll", path: "/", since: NEW_EVENTS },
-      { id: "demo-open", stage: "interest", label: "デモ閲覧", event: "page_view", path: "/demo" },
+      { id: "example", stage: "interest", label: "デモへのボタン", event: "example_click" },
       // The LP's buttons into the demo send the same event from "/".
       { id: "demo-use", stage: "interest", label: "デモ操作", event: "demo_step_click", path: "/demo" },
+      { id: "demo-guide", stage: "interest", label: "デモの使い方", event: "demo_guide_click", since: "2026-10-27" },
+      { id: "demo-download", stage: "interest", label: "デモからダウンロードへ", event: "demo_download_click", since: "2026-10-23" },
+      { id: "download-section", stage: "interest", label: "ダウンロード欄へ", event: "download_section_click" },
+      { id: "install-guide", stage: "interest", label: "導入ガイド", event: "install_guide_click", since: "2026-10-31" },
+      { id: "guide", stage: "interest", label: "ガイド", event: "guide_click" },
       { id: "store", stage: "action", label: "Microsoft Store", event: "store_click" },
       { id: "download", stage: "action", label: "ダウンロード", event: "download_click" },
-      { id: "consult", stage: "action", label: "導入相談", event: "consult_click" }
+      { id: "consult", stage: "action", label: "導入相談", event: "consult_click" },
+      { id: "contact", stage: "action", label: "問い合わせへのリンク", event: "contact_click", since: "2026-10-31" }
     ]
   },
   {
@@ -88,9 +94,14 @@ export const sites: readonly Site[] = [
     triggers: [
       { id: "scroll", stage: "read", label: "90%スクロール", event: "scroll" },
       { id: "demo", stage: "interest", label: "Interactive デモ", event: "click", links: ["https://compass-interactive.pages.dev/demo"] },
+      { id: "interactive-join", stage: "interest", label: "Interactive 参加ページ", event: "click", links: ["https://compass-interactive.pages.dev/join"] },
+      { id: "film", stage: "interest", label: "紹介動画（YouTube）", event: "click", links: ["https://www.youtube.com/watch"] },
       { id: "library", stage: "action", label: "ライブラリ登録ボタン", event: "fsl_cta_click", since: NEW_EVENTS },
+      { id: "essentials", stage: "action", label: "Essentials 申請フォーム", event: "click", links: ["https://forms.gle/sW49M329Dcets8ga9"] },
       { id: "join", stage: "action", label: "参加登録", event: "community_join_submit", since: NEW_EVENTS },
-      { id: "contact", stage: "action", label: "問い合わせ", event: "contact_submit", since: NEW_EVENTS }
+      { id: "contact", stage: "action", label: "問い合わせ", event: "contact_submit", since: NEW_EVENTS },
+      { id: "github", stage: "other", label: "GitHub", event: "click", links: ["https://github.com/genellect"] },
+      { id: "protopedia", stage: "other", label: "ProtoPedia", event: "click", links: ["https://protopedia.net/"] }
     ]
   }
 ];
@@ -111,6 +122,9 @@ export const ATTRIBUTE_ROWS = 5;
 /** The most common values, largest first. One person can appear under several. */
 export type AttributeRows = { value: string; people: number }[];
 
+/** Pages shown before the rest is asked for. */
+export const PAGE_ROWS = 5;
+
 /** Everyone who viewed a page; the denominator of every share. */
 export const visitors: Trigger = { id: "visitors", stage: "read", label: "閲覧者", event: "page_view" };
 
@@ -122,6 +136,8 @@ export type TriggerMetrics = {
   /** People on each day from firstDay to yesterday; null for days before the event existed. */
   daily: (number | null)[];
 };
+/** The people who viewed one page. Someone who viewed two pages is in both. */
+export type PageMetrics = TriggerMetrics & { path: string };
 export type AdminMetrics = {
   today: string;
   country: CountryScope;
@@ -130,8 +146,14 @@ export type AdminMetrics = {
   /** GA4 withheld rows to protect small groups, so numbers may be low. */
   thresholded: boolean;
   sites: Record<Site["id"], Record<string, TriggerMetrics>>;
+  /** Every page with a record, as GA4 names it: no list of pages has to be kept here. */
+  pages: Record<Site["id"], PageMetrics[]>;
   attributes: Record<Site["id"], Record<Attribute, Record<Period, AttributeRows>>>;
 };
+
+/** Most viewed in the period first. Pages nobody viewed in it stay, so that switching moves nothing below. */
+export const rankPages = (pages: readonly PageMetrics[], period: Period) =>
+  [...pages].sort((a, b) => b.people[period] - a.people[period] || b.people.all - a.people.all || a.path.localeCompare(b.path));
 
 // Calendar days are "YYYY-MM-DD" strings, compared as text.
 const DAY_MS = 86_400_000;
