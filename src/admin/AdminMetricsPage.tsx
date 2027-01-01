@@ -414,7 +414,9 @@ export function AdminMetricsPage({ clientId, sample, header, footer }: { clientI
   const warnings = japan ? warningsFor(japan) : [];
   const silent = new Set(warnings.map(({ id }) => id));
   const range = metrics ? rangeOf(period, metrics.today, metrics.firstDay) : undefined;
-  const outcome = error ? errors[error.code] : metrics ? (warnings.length ? "要確認" : "計測中") : loading ? "読み込み中" : "データなし";
+  // Whether the numbers are still coming is the first thing to tell: everything else waits for it.
+  const outcome = loading ? (metrics ? "更新中" : "読み込み中") : error ? errors[error.code] : !metrics ? "データなし" : warnings.length ? "要確認" : "更新完了";
+  const state = loading ? "updating" : error || warnings.length ? "attention" : metrics ? "done" : undefined;
   return (
     <>
     {header}
@@ -437,7 +439,6 @@ export function AdminMetricsPage({ clientId, sample, header, footer }: { clientI
             <div className={ui.notes}>
               {range && range.current.start <= MEASUREMENT_FIXED_ON ? <p>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
               {metrics?.thresholded ? <p>GA4が一部の人数を非表示</p> : null}
-              {current?.at ? <p>{time.format(current.at)} 更新</p> : null}
               {!sample ? <button type="button" onClick={leave}>ログアウト</button> : null}
             </div>
           </div>
@@ -454,11 +455,11 @@ export function AdminMetricsPage({ clientId, sample, header, footer }: { clientI
               ))}
             </ul>
             <Threads key={metrics ? "arrived" : "waiting"} silent={silent} arrived={Boolean(metrics)} />
-            <div className={ui.outcome} data-tone={error || warnings.length ? "attention" : undefined}>
+            <div className={ui.outcome} data-state={state}>
               <div role={error ? "alert" : "status"}><h2>{outcome}</h2>{error?.detail ? <code>{error.detail}</code> : null}</div>
-              {loading && metrics ? <p>更新中</p> : null}
-              {error && !loading ? <button type="button" className={ui.cta} onClick={load}>更新</button> : null}
               {!error && warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
+              {current?.at ? <p>{time.format(current.at)}{!loading && !error && warnings.length ? " 更新完了" : "時点の数字"}</p> : null}
+              {error && !loading ? <button type="button" className={ui.cta} onClick={load}>更新</button> : null}
             </div>
           </div>
           {sample ? <p className={ui.sample}>見本データ</p> : null}

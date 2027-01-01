@@ -117,9 +117,14 @@
 .outcome h2 { color: var(--ink); font-size: 1.0625rem; font-weight: 700; line-height: 1.5; word-break: keep-all; }
 .outcome :is(p, li) { color: var(--ink-soft); font-size: 0.875rem; line-height: 1.65; }
 .outcome ul { display: grid; gap: 8px; }
-.outcome[data-tone="attention"]::before { border-color: var(--error); }
-.outcome[data-tone="attention"] h2 { color: var(--error); }
-.outcome[data-tone="attention"] li { color: #183246; }
+/* Turning while the numbers are fetched, ticked once they are all in. */
+.outcome[data-state="updating"]::before { border: 2px solid #9fb1bf; border-top-color: var(--deep); border-right-color: var(--deep); animation: turn 900ms linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+.outcome[data-state="done"]::before { border-color: var(--deep); background: var(--deep); }
+.outcome[data-state="done"]::after { position: absolute; top: calc(50% - 4.5px); left: 5.5px; width: 4px; height: 7px; border: solid #fff; border-width: 0 1.5px 1.5px 0; content: ""; transform: rotate(45deg); }
+.outcome[data-state="attention"]::before { border-color: var(--error); }
+.outcome[data-state="attention"] h2 { color: var(--error); }
+.outcome[data-state="attention"] li { color: #183246; }
 
 .sample { grid-column: 1 / -1; width: fit-content; padding: 8px 16px; border: 1px dashed var(--field-line); border-radius: var(--corner); color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
 
@@ -248,6 +253,7 @@
   .threadsDown { display: block; }
   .outcome { justify-items: center; padding: 26px 0 0; text-align: center; }
   .outcome::before { top: 0; left: calc(50% - 7.5px); margin-top: 0; }
+  .outcome[data-state="done"]::after { top: 3px; left: calc(50% - 2px); }
   .outcome .cta { justify-self: center; }
 
   /* Each operation becomes a small block: name and people, the facts on one line, then the weeks. */
@@ -269,5 +275,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.threadsAcross, .threadsDown)[data-arrived] { animation: none; }
+  :is(.threadsAcross, .threadsDown)[data-arrived], .outcome[data-state="updating"]::before { animation: none; }
 }

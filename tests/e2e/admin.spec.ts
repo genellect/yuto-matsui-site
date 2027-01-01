@@ -70,7 +70,7 @@ for (const { name, viewport } of layouts) {
     await page.setViewportSize(viewport);
     await openSignedIn(page);
     const numbers = await expected('jp');
-    await expect(page.getByRole('heading', { name: '計測中' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '更新完了' })).toBeVisible();
     for (const site of sites) {
       const section = page.getByRole('region', { name: site.name, exact: true });
       for (const trigger of site.triggers) {
@@ -174,15 +174,20 @@ test('the next visit opens with the last numbers and refreshes them by itself', 
   server.answer = from(more);
   await page.reload();
   await expect(month).toHaveText(before);
-  await expect(main(page).getByText('更新中')).toBeVisible();
+  // While the numbers are fetched the page says so, and never that it is done.
+  await expect(page.getByRole('heading', { name: '更新中' })).toBeVisible();
+  await expect(main(page).getByText(/時点の数字$/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: '更新完了' })).toHaveCount(0);
   release();
   await expect(month).toHaveText(`30日${(await expected('jp', more)).sites.portfolio.visitors.people.d30}人`);
+  await expect(page.getByRole('heading', { name: '更新完了' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '更新中' })).toHaveCount(0);
 });
 
 test('a site without records is reported', async ({ page }) => {
   await openSignedIn(page, { answer: from(visits.filter(({ host }) => host !== 'compass-official.pages.dev')) });
   await expect(page.getByRole('heading', { name: '要確認' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Analytics', exact: true })).toContainText('COMPASS　記録なし');
+  await expect(page.getByRole('region', { name: 'Analytics', exact: true })).toContainText(/要確認COMPASS　記録なし.* 更新完了/);
 });
 
 test('the numbers go with the session: signing out and an ended session leave only the door', async ({ page }) => {
@@ -223,7 +228,7 @@ test('a failed refresh keeps the last numbers and can be repeated', async ({ pag
   server.answer = from(visits);
   await main(page).getByRole('button', { name: '更新' }).click();
   await expect(main(page).getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '計測中' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '更新完了' })).toBeVisible();
 });
 
 test('a failure before any number shows its reason, and can be repeated', async ({ page }) => {
