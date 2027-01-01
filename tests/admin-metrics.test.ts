@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { collect, type Report } from "../src/admin/collect.ts";
 import { AdminError, runReports } from "../src/admin/client.ts";
 import { lastRecorded, rangeOf, rankPages, sites, todayInTokyo, warningsFor, type AdminMetrics, type CountryScope } from "../src/admin/metrics.ts";
+import { sampleMetrics } from "../src/admin/sample.ts";
 import { answerFrom, type Visit } from "./support/fake-ga4.ts";
 
 // No test reaches Google: reports are answered from invented visits.
@@ -127,6 +128,18 @@ describe("the numbers", () => {
     assert(asked.length <= 60, `${asked.length} reports`);
     assert(asked.every((request) => request.dateRanges.length <= 4));
   });
+});
+
+test("the sample could be a real answer: no period has more people than its days together", () => {
+  const sample = sampleMetrics(NOW);
+  const sum = (days: (number | null)[]) => days.reduce<number>((total, day) => total + (day ?? 0), 0);
+  for (const { id } of sites) for (const { people, previous, daily } of [...Object.values(sample.sites[id]), ...sample.pages[id]]) {
+    assert.equal(people.d1, daily.at(-1));
+    for (const [period, days] of [["d7", 7], ["d30", 30], ["d90", 90]] as const) {
+      assert(people[period] <= sum(daily.slice(-days)));
+      assert((previous[period] ?? 0) <= sum(daily.slice(-2 * days, -days)));
+    }
+  }
 });
 
 describe("asking the Function", () => {

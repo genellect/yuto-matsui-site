@@ -1,4 +1,4 @@
-import { addDays, attributes, daysBetween, periodIds, periods, sites, todayInTokyo, visitors, type AdminMetrics, type Attribute, type Period, type Site, type TriggerMetrics } from "./metrics";
+import { addDays, attributes, daysBetween, periodIds, periods, sites, todayInTokyo, visitors, type AdminMetrics, type Attribute, type Period, type Site, type TriggerMetrics } from "./metrics.ts";
 
 // Invented numbers for Preview and browser tests. Production builds never include them
 // (src/app/(admin)/admin/page.tsx), and the page labels them wherever they appear.
@@ -30,15 +30,21 @@ export function sampleMetrics(now: Date): AdminMetrics {
     : month > 0 && ago % Math.round(30 / month) === 1 + (month % 3) ? 1 : 0;
   const dailyOf = (month: number, since?: string) =>
     Array.from({ length }, (_, index) => (since && addDays(firstDay, index) < since ? null : onDay(month, index, length - 1 - index)));
-  // A period has at least the people of its busiest day, and a day the visitors of its busiest row.
-  const metrics = (month: number, since?: string, daily = dailyOf(month, since)): TriggerMetrics => ({
-    daily,
-    people: each((period) => (period === "d1" ? daily.at(-1) ?? 0 : Math.max(people(month, period), ...daily.slice(-(periods[period].days ?? length)).map((value) => value ?? 0)))),
-    previous: each((period) => {
-      const { days } = periods[period];
-      return days === null || (since && addDays(today, -2 * days) < since) ? null : days === 1 ? daily.at(-2) ?? 0 : Math.round(people(month, period) * (days === 7 ? 0.85 : 0.82));
-    })
-  });
+  // A period has at least the people of its busiest day and at most those of all its days, and a day the visitors of its busiest row.
+  const metrics = (month: number, since?: string, daily = dailyOf(month, since)): TriggerMetrics => {
+    const among = (days: (number | null)[], value: number) => {
+      const counts = days.map((day) => day ?? 0);
+      return Math.min(counts.reduce((sum, day) => sum + day, 0), Math.max(value, ...counts));
+    };
+    return {
+      daily,
+      people: each((period) => among(daily.slice(-(periods[period].days ?? length)), people(month, period))),
+      previous: each((period) => {
+        const { days } = periods[period];
+        return days === null || (since && addDays(today, -2 * days) < since) ? null : among(daily.slice(-2 * days, -days), Math.round(people(month, period) * (days === 7 ? 0.85 : 0.82)));
+      })
+    };
+  };
   const visitorsOf = (site: Site) => {
     const month = perMonth[`${site.id} ${visitors.id}`];
     const rows = [dailyOf(month), ...Object.values(pagesPerMonth[site.id]).map((value) => dailyOf(value)), ...site.triggers.map(({ id, since }) => dailyOf(perMonth[`${site.id} ${id}`], since))];
