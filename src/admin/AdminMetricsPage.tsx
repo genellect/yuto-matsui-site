@@ -214,7 +214,7 @@ function SiteSection({ site, metrics, period, onPeriod }: { site: Site; metrics:
   const shared = { total, period, days, firstDay: metrics.firstDay };
   const columns = [
     { id: visitors.id, label: visitors.label, daily: total.daily },
-    ...metrics.pages[site.id].map(({ path, daily }) => ({ id: path, label: path, daily })),
+    ...pages.map(({ path, daily }) => ({ id: path, label: path, daily })),
     ...site.triggers.map(({ id, label }) => ({ id, label, daily: values[id].daily }))
   ];
   return (
