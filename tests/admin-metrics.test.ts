@@ -37,7 +37,8 @@ describe("the numbers", () => {
       { ...app, event: "page_view", path: "/demo", person: "c", day: "2027-01-19" },
       { ...app, event: "page_view", path: "/", person: "a", day: "2027-01-19" }
     ]);
-    const { visitors, "demo-open": open, "demo-use": use } = metrics.sites.cytellect;
+    const { visitors, "demo-use": use } = metrics.sites.cytellect;
+    const open = metrics.pages.cytellect.find(({ path }) => path === "/demo")!;
     assert.deepEqual([visitors.people.d1, open.people.d1, use.people.d1], [3, 2, 1]);
   });
 

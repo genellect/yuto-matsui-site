@@ -72,7 +72,6 @@ export const sites: readonly Site[] = [
     triggers: [
       { id: "scroll", stage: "read", label: "LP 90%スクロール", event: "scroll", path: "/", since: NEW_EVENTS },
       { id: "example", stage: "interest", label: "デモへのボタン", event: "example_click" },
-      { id: "demo-open", stage: "interest", label: "デモ閲覧", event: "page_view", path: "/demo" },
       // The LP's buttons into the demo send the same event from "/".
       { id: "demo-use", stage: "interest", label: "デモ操作", event: "demo_step_click", path: "/demo" },
       { id: "demo-guide", stage: "interest", label: "デモの使い方", event: "demo_guide_click", since: "2026-10-27" },

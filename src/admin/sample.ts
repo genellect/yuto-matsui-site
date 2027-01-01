@@ -4,7 +4,7 @@ import { addDays, attributes, daysBetween, periodIds, periods, sites, todayInTok
 // (src/app/(admin)/admin/page.tsx), and the page labels them wherever they appear.
 const perMonth: Record<string, number> = {
   "portfolio visitors": 120, "portfolio scroll": 64, "portfolio cytellect": 14, "portfolio topos": 6, "portfolio contact": 2, "portfolio github": 18, "portfolio instagram": 11, "portfolio articles": 8,
-  "cytellect visitors": 32, "cytellect scroll": 12, "cytellect demo-open": 9, "cytellect demo-use": 5, "cytellect demo-guide": 2, "cytellect demo-download": 2, "cytellect example": 11, "cytellect download-section": 7, "cytellect install-guide": 4, "cytellect guide": 6, "cytellect store": 3, "cytellect download": 2, "cytellect consult": 0, "cytellect contact": 1,
+  "cytellect visitors": 32, "cytellect scroll": 12, "cytellect demo-use": 5, "cytellect demo-guide": 2, "cytellect demo-download": 2, "cytellect example": 11, "cytellect download-section": 7, "cytellect install-guide": 4, "cytellect guide": 6, "cytellect store": 3, "cytellect download": 2, "cytellect consult": 0, "cytellect contact": 1,
   "compass visitors": 24, "compass scroll": 10, "compass demo": 3, "compass interactive-join": 1, "compass film": 2, "compass essentials": 1, "compass library": 4, "compass join": 1, "compass contact": 0, "compass github": 2, "compass protopedia": 1
 };
 const pagesPerMonth: Record<Site["id"], Record<string, number>> = {
