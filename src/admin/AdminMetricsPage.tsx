@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
   MEASUREMENT_FIXED_ON,
+  PAGE_ROWS,
   addDays,
   attributes,
   daysBetween,
@@ -10,6 +11,7 @@ import {
   periodIds,
   periods,
   rangeOf,
+  rankPages,
   sites,
   stages,
   visitors,
@@ -48,9 +50,9 @@ const fullDay = (day: string) => `${day.slice(0, 4)}/${shortDay(day)}`;
 const span = ({ start, end }: { start: string; end: string }) => start === end ? fullDay(start) : `${fullDay(start)}〜${start.slice(0, 4) === end.slice(0, 4) ? shortDay(end) : fullDay(end)}`;
 const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "±0");
 
-/** The last answers, kept in this browser so that the page opens with numbers on it. */
+/** The last answers, kept in this browser so that the page opens with numbers on it. The number goes up with the shape of the answer. */
 const saved = {
-  key: (country: CountryScope) => `admin-metrics-4-${country}`,
+  key: (country: CountryScope) => `admin-metrics-5-${country}`,
   read(country: CountryScope): Loaded | undefined {
     try { return JSON.parse(localStorage.getItem(saved.key(country)) ?? "null") ?? undefined; } catch { return undefined; }
   },
@@ -58,7 +60,8 @@ const saved = {
     try { localStorage.setItem(saved.key(country), JSON.stringify(loaded)); } catch { /* only a head start */ }
   },
   clear() {
-    try { for (const country of ["jp", "all"] as const) localStorage.removeItem(saved.key(country)); } catch { /* nothing was kept */ }
+    // Answers of earlier shapes are numbers too.
+    try { for (const key of Object.keys(localStorage)) if (key.startsWith("admin-metrics-")) localStorage.removeItem(key); } catch { /* nothing was kept */ }
   }
 };
 type Loaded = { metrics: AdminMetrics; at: number };
@@ -173,9 +176,34 @@ function Attributes({ site, metrics, period }: { site: Site; metrics: AdminMetri
   );
 }
 
+/** A path may be longer than its column: it breaks after a slash. */
+function Path({ path }: { path: string }) {
+  return path.split("/").map((part, index) => <Fragment key={index}>{index ? <>/<wbr /></> : null}{part}</Fragment>);
+}
+
+/** One row of numbers. The stage is written beside the first of its rows. */
+function NumbersRow({ stage, first, label, value, total, period, days, firstDay }: {
+  stage: string; first: boolean; label: ReactNode; value: TriggerMetrics; total: TriggerMetrics; period: Period; days: string[]; firstDay: string;
+}) {
+  const people = value.people[period];
+  return (
+    <tr role="row">
+      <td role="cell" className={ui.stage}><span className={first ? undefined : ui.srOnly}>{stage}</span></td>
+      <th role="rowheader" scope="row">{label}</th>
+      <td role="cell" className={ui.people}><strong>{people}</strong>人</td>
+      <td role="cell" data-label="閲覧者比" className={ui.fact}>{total.people[period] ? `${Math.round((people / total.people[period]) * 100)}%` : "–"}</td>
+      <td role="cell" data-label="前期比" className={ui.fact}><Change metrics={value} period={period} /></td>
+      <td role="cell" className={ui.trend}><Days metrics={value} days={days} /></td>
+      <td role="cell" data-label="最終" className={ui.fact}><LastRecord metrics={value} firstDay={firstDay} /></td>
+    </tr>
+  );
+}
+
 function SiteSection({ site, metrics, period, onPeriod }: { site: Site; metrics: AdminMetrics; period: Period; onPeriod: (period: Period) => void }) {
+  const [everyPage, setEveryPage] = useState(false);
   const values = metrics.sites[site.id];
   const total = values[visitors.id];
+  const pages = rankPages(metrics.pages[site.id], period);
   const { start, end } = rangeOf(period, metrics.today, metrics.firstDay).current;
   const first = start < metrics.firstDay ? metrics.firstDay : start;
   const days = Array.from({ length: daysBetween(first, end) + 1 }, (_, index) => addDays(first, index));
@@ -183,6 +211,12 @@ function SiteSection({ site, metrics, period, onPeriod }: { site: Site; metrics:
     .map((stage) => ({ stage, triggers: site.triggers.filter((trigger) => trigger.stage === stage) }))
     .filter(({ triggers }) => triggers.length > 0);
   const heading = `${site.id}-title`;
+  const shared = { total, period, days, firstDay: metrics.firstDay };
+  const columns = [
+    { id: visitors.id, label: visitors.label, daily: total.daily },
+    ...metrics.pages[site.id].map(({ path, daily }) => ({ id: path, label: path, daily })),
+    ...site.triggers.map(({ id, label }) => ({ id, label, daily: values[id].daily }))
+  ];
   return (
     <section className={ui.site} id={site.id} data-site={site.id} aria-labelledby={heading}>
       <div className={ui.shell}>
@@ -221,23 +255,24 @@ function SiteSection({ site, metrics, period, onPeriod }: { site: Site; metrics:
               <th role="columnheader" scope="col">最終記録</th>
             </tr>
           </thead>
+          {pages.length ? (
+            <tbody role="rowgroup">
+              {pages.slice(0, everyPage ? undefined : PAGE_ROWS).map(({ path, ...value }, index) => (
+                <NumbersRow key={path} stage="ページ" first={index === 0} label={<Path path={path} />} value={value} {...shared} />
+              ))}
+              {pages.length > PAGE_ROWS ? (
+                <tr role="row" className={ui.more}>
+                  <td role="cell" className={ui.stage}><span className={ui.srOnly}>ページ</span></td>
+                  <td role="cell" colSpan={6}>
+                    <button type="button" aria-expanded={everyPage} onClick={() => setEveryPage(!everyPage)}>{everyPage ? `上位${PAGE_ROWS}ページに戻す` : `ほか${pages.length - PAGE_ROWS}ページ`}</button>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          ) : null}
           {byStage.map(({ stage, triggers }) => (
             <tbody key={stage} role="rowgroup">
-              {triggers.map((trigger, index) => {
-                const value = values[trigger.id];
-                const people = value.people[period];
-                return (
-                  <tr key={trigger.id} role="row">
-                    <td role="cell" className={ui.stage}><span className={index > 0 ? ui.srOnly : undefined}>{stages[stage]}</span></td>
-                    <th role="rowheader" scope="row">{trigger.label}</th>
-                    <td role="cell" className={ui.people}><strong>{people}</strong>人</td>
-                    <td role="cell" data-label="閲覧者比" className={ui.fact}>{total.people[period] ? `${Math.round((people / total.people[period]) * 100)}%` : "–"}</td>
-                    <td role="cell" data-label="前期比" className={ui.fact}><Change metrics={value} period={period} /></td>
-                    <td role="cell" className={ui.trend}><Days metrics={value} days={days} /></td>
-                    <td role="cell" data-label="最終" className={ui.fact}><LastRecord metrics={value} firstDay={metrics.firstDay} /></td>
-                  </tr>
-                );
-              })}
+              {triggers.map(({ id, label }, index) => <NumbersRow key={id} stage={stages[stage]} first={index === 0} label={label} value={values[id]} {...shared} />)}
             </tbody>
           ))}
         </table>
@@ -248,12 +283,12 @@ function SiteSection({ site, metrics, period, onPeriod }: { site: Site; metrics:
           <summary>日別データ</summary>
           <div className={ui.dailyScroll} tabIndex={0} role="region" aria-label={`${site.name}の日別データ`}>
             <table>
-              <thead><tr><th scope="col">日</th>{[visitors, ...site.triggers].map(({ id, label }) => <th key={id} scope="col">{label}</th>)}</tr></thead>
+              <thead><tr><th scope="col">日</th>{columns.map(({ id, label }) => <th key={id} scope="col">{label}</th>)}</tr></thead>
               <tbody>
                 {days.map((day, index) => (
                   <tr key={day}>
                     <th scope="row">{fullDay(day)}</th>
-                    {[visitors, ...site.triggers].map(({ id }) => <td key={id}>{values[id].daily.at(index - days.length) ?? "未計測"}</td>)}
+                    {columns.map(({ id, daily }) => <td key={id}>{daily.at(index - days.length) ?? "未計測"}</td>)}
                   </tr>
                 )).reverse()}
               </tbody>

@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { collect, type Report } from '../../src/admin/collect';
-import { periodIds, periods, sites, type AdminMetrics, type CountryScope } from '../../src/admin/metrics';
-import { inventedVisits } from '../support/admin-visits';
+import { PAGE_ROWS, periodIds, periods, rankPages, sites, type AdminMetrics, type CountryScope } from '../../src/admin/metrics';
+import { inventedPaths, inventedVisits } from '../support/admin-visits';
 import { answerFrom, type Visit } from '../support/fake-ga4';
 import { expect, test } from '../support/responsive-fixture';
 
@@ -129,6 +129,29 @@ test('every period is on the page at once, and switching asks GA4 for nothing', 
   expect(server.calls).toBe(calls);
 });
 
+test('the pages people viewed are listed, most viewed first, and the rest on request', async ({ page }) => {
+  const server = await openSignedIn(page);
+  const numbers = (await expected('jp')).pages.compass;
+  const calls = server.calls;
+  const table = page.getByRole('table', { name: 'COMPASS' });
+  const paths = table.getByRole('rowheader', { name: /^\// });
+  const ranked = (period: (typeof periodIds)[number]) => rankPages(numbers, period).map(({ path }) => path);
+  expect(numbers).toHaveLength(inventedPaths.length);
+  await expect(paths).toHaveText(ranked('d30').slice(0, PAGE_ROWS));
+  await table.getByRole('button', { name: `ほか${inventedPaths.length - PAGE_ROWS}ページ` }).press('Enter');
+  await expect(paths).toHaveText(ranked('d30'));
+  for (const id of periodIds) {
+    await page.getByRole('radio', { name: periods[id].label, exact: true }).check();
+    await expect(paths).toHaveText(ranked(id));
+    for (const { path, people } of numbers) await expect(table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: path, exact: true }) })).toContainText(`${people[id]}人`);
+  }
+  const less = table.getByRole('button', { name: `上位${PAGE_ROWS}ページに戻す` });
+  await expect(less).toHaveAttribute('aria-expanded', 'true');
+  await less.click();
+  await expect(paths).toHaveCount(PAGE_ROWS);
+  expect(server.calls).toBe(calls);
+});
+
 test('the period switch stays in reach at the end of the page', async ({ page }) => {
   await openSignedIn(page);
   for (const { viewport } of layouts) {
@@ -164,6 +187,7 @@ test('a site without records is reported', async ({ page }) => {
 
 test('the numbers go with the session: signing out and an ended session leave only the door', async ({ page }) => {
   const server = await openSignedIn(page);
+  await page.evaluate(() => localStorage.setItem('admin-metrics-4-jp', '{}')); // left by an earlier version
   await main(page).getByRole('button', { name: 'ログアウト' }).click();
   await expectDoor(page);
   await expect.poll(() => server.session).toBe(false);
