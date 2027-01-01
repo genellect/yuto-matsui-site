@@ -26,7 +26,7 @@ describe("the numbers", () => {
     assert.equal(daily.length, 141);
     assert.deepEqual(daily.slice(-5), [1, 0, 0, 1, 1]);
     assert.equal(lastRecorded(metrics.sites.portfolio.visitors, metrics.firstDay), "2027-01-19");
-    assert.equal(lastRecorded(metrics.sites.compass.visitors, metrics.firstDay), null);
+    assert.equal(lastRecorded(metrics.sites.cytellect.visitors, metrics.firstDay), null);
   });
 
   test("the LP's buttons into the demo are not counted as using it", async () => {
@@ -50,17 +50,17 @@ describe("the numbers", () => {
     assert.equal(metrics.sites.portfolio.topos.people.d7, 0);
   });
 
-  test("the same link on two sites is counted for the site it was clicked on", async () => {
+  test("a link is counted only for the site it belongs to", async () => {
     const click = (host: string, link: string, person: string) => ({ host, event: "click", link, person, day: "2027-01-19" });
     const metrics = await load([
       click("yuto-matsui.com", "https://github.com/genellect", "a"),
-      click("compass-official.pages.dev", "https://github.com/genellect/compass", "b"), click("compass-official.pages.dev", "https://github.com/genellect", "c"),
-      // Links of one site are not links of the other.
-      click("yuto-matsui.com", "https://protopedia.net/prototype/1", "a"), click("compass-official.pages.dev", "https://www.instagram.com/n.m.w.314", "b")
+      // The same links clicked elsewhere, and a link no trigger of the site names.
+      click("cytellect.app", "https://github.com/genellect", "b"), click("compass-official.pages.dev", "https://github.com/genellect", "c"),
+      click("yuto-matsui.com", "https://protopedia.net/prototype/1", "a")
     ]);
-    const clicked = (id: "portfolio" | "compass") => Object.entries(metrics.sites[id]).filter(([, { people }]) => people.d1).map(([name, { people }]) => `${name} ${people.d1}`);
+    const clicked = (id: "portfolio" | "cytellect") => Object.entries(metrics.sites[id]).filter(([, { people }]) => people.d1).map(([name, { people }]) => `${name} ${people.d1}`);
     assert.deepEqual(clicked("portfolio"), ["github 1"]);
-    assert.deepEqual(clicked("compass"), ["github 2"]);
+    assert.deepEqual(clicked("cytellect"), []);
   });
 
   test("every recorded page is listed by itself, a person counting once on each", async () => {
@@ -70,7 +70,7 @@ describe("the numbers", () => {
       view("(not set)", "e", "2027-01-19"), { ...view("/en/", "a", "2027-01-19"), event: "scroll" },
       view("/plan", "a", "2026-10-20", "cytellect.vercel.app"), view("/plan", "b", "2026-11-20", "cytellect.app")
     ]);
-    const { portfolio, cytellect, compass } = metrics.pages;
+    const { portfolio, cytellect } = metrics.pages;
     assert.deepEqual(portfolio.map(({ path, people }) => [path, people.d1, people.d7, people.d30, people.all]), [["/", 1, 1, 2, 2], ["/contact/", 1, 1, 1, 1], ["/en/", 0, 0, 2, 2]]);
     assert.deepEqual([portfolio[2].previous.d7, portfolio[2].previous.all], [2, null]);
     assert.equal(portfolio[0].daily.length, metrics.sites.portfolio.visitors.daily.length);
@@ -78,26 +78,28 @@ describe("the numbers", () => {
     // People on two pages are in both, so the pages are not a sum of the visitors.
     assert.equal(metrics.sites.portfolio.visitors.people.d1, 2);
     assert.deepEqual(cytellect.map(({ path, people }) => [path, people.d90, people.all]), [["/plan", 1, 2]]);
-    assert.deepEqual(compass, []);
+    assert.deepEqual((await load([view("/", "a", "2027-01-19")])).pages.cytellect, []);
     assert.deepEqual(rankPages(portfolio, "d30").map(({ path }) => path), ["/", "/en/", "/contact/"]);
     assert.deepEqual(rankPages(portfolio, "d1").map(({ path }) => path), ["/", "/contact/", "/en/"]);
   });
 
-  test("Cytellect's former address counts, and Preview hosts do not", async () => {
+  test("Cytellect's former address counts; Preview hosts and COMPASS do not", async () => {
     const metrics = await load([
       { host: "cytellect.vercel.app", event: "page_view", person: "old", day: "2026-10-28" }, { ...app, event: "page_view", person: "new", day: "2026-11-20" },
-      { host: "x.yuto-matsui-site.pages.dev", event: "page_view", person: "p", day: "2026-11-20" }
+      { host: "x.yuto-matsui-site.pages.dev", event: "page_view", person: "p", day: "2026-11-20" },
+      { host: "compass-official.pages.dev", event: "page_view", person: "c", day: "2027-01-19" }
     ]);
+    assert.deepEqual(Object.keys(metrics.sites), ["portfolio", "cytellect"]);
     assert.equal(metrics.sites.cytellect.visitors.people.d90, 2);
     assert.equal(metrics.sites.portfolio.visitors.people.all, 0);
   });
 
   test("days before an event existed are not measured, rather than zero", async () => {
-    const metrics = await load([{ host: "compass-official.pages.dev", event: "page_view", person: "a", day: "2026-12-20" }]);
-    const { previous, daily } = metrics.sites.compass.library;
-    assert.deepEqual(previous, { d1: 0, d7: 0, d30: null, d90: null, all: null });
+    const metrics = await load([{ ...app, event: "page_view", person: "a", day: "2026-10-25" }]);
+    const { previous, daily } = metrics.sites.cytellect.contact;
+    assert.deepEqual(previous, { d1: 0, d7: 0, d30: 0, d90: null, all: null });
     assert.deepEqual(daily.slice(0, 8), [null, null, null, null, null, null, 0, 0]);
-    assert.equal(metrics.sites.compass.scroll.previous.d30, 0);
+    assert.equal(metrics.sites.cytellect.store.previous.d90, 0);
   });
 
   test("Japan only, or every country with countries in place of regions", async () => {
@@ -117,7 +119,7 @@ describe("the numbers", () => {
     assert.deepEqual(region.d7.map(({ value, people }) => `${value} ${people}`), ["Tokyo 5"]);
     assert.deepEqual(region.d30.map(({ value, people }) => `${value} ${people}`), ["Tokyo 5", "Osaka 3", "Chiba 2", "Kyoto 2", "Mie 1"]);
     assert.deepEqual(region.all, region.d30);
-    assert.deepEqual(metrics.attributes.compass.region.all, []);
+    assert.deepEqual(metrics.attributes.portfolio.region.all, []);
   });
 
   test("the reports stay within what GA4 allows in one request", async () => {
@@ -187,8 +189,8 @@ describe("dates and warnings", () => {
   const ids = (value: AdminMetrics) => warningsFor(value).map(({ id }) => id);
   test("a site is silent only after its own number of days", () => {
     assert.deepEqual(ids(metrics({})), []);
-    assert.deepEqual(ids(metrics({ portfolio: "2027-01-18", cytellect: "2027-01-14", compass: "2027-01-07" })), []);
-    assert.deepEqual(ids(metrics({ portfolio: "2027-01-17", cytellect: "2027-01-13", compass: "2027-01-06" })), ["portfolio", "cytellect", "compass"]);
-    assert.deepEqual(ids(metrics({ compass: null })), ["compass"]);
+    assert.deepEqual(ids(metrics({ portfolio: "2027-01-18", cytellect: "2027-01-14" })), []);
+    assert.deepEqual(ids(metrics({ portfolio: "2027-01-17", cytellect: "2027-01-13" })), ["portfolio", "cytellect"]);
+    assert.deepEqual(ids(metrics({ cytellect: null })), ["cytellect"]);
   });
 });

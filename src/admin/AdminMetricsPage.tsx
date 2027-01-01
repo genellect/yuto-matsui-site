@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
   MEASUREMENT_FIXED_ON,
   PAGE_ROWS,
@@ -26,6 +26,8 @@ import {
 } from "./metrics";
 import { attributeLabel } from "./attribute-labels";
 import { collect } from "./collect";
+import { shortDay, signed } from "./format";
+import { Path, Summary } from "./Summary";
 import { AdminError, closeSession, drawSignIn, openSession, runReports, type AdminErrorCode } from "./client";
 import ui from "./admin.module.css";
 
@@ -44,11 +46,9 @@ const errors: Record<AdminErrorCode, string> = {
   offline: "接続エラー"
 };
 
-const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
 const fullDay = (day: string) => `${day.slice(0, 4)}/${shortDay(day)}`;
 /** The year is written on both ends only where it changes. */
 const span = ({ start, end }: { start: string; end: string }) => start === end ? fullDay(start) : `${fullDay(start)}〜${start.slice(0, 4) === end.slice(0, 4) ? shortDay(end) : fullDay(end)}`;
-const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "±0");
 
 /** The last answers, kept in this browser so that the page opens with numbers on it. The number goes up with the shape of the answer. */
 const saved = {
@@ -117,37 +117,6 @@ function Outlet() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9.5 8H16v6.5" /></svg>;
 }
 
-/** Row centres of the three threads as shares of the figure, as in the top page's hero. */
-const THREAD_ROWS = [1 / 6, 1 / 2, 5 / 6];
-const MOBILE = { width: 300, height: 72 };
-const DESKTOP = { width: 240, height: 240 };
-
-/**
- * The top page's three converging lines, here one per site: records arriving in one place.
- * A site whose records have stopped has a broken line. The words beside it say the same.
- */
-function Threads({ silent, arrived }: { silent: ReadonlySet<string>; arrived: boolean }) {
-  const line = (site: Site, d: string) => (
-    <path key={site.id} data-site={site.id} data-state={!arrived ? "waiting" : silent.has(site.id) ? "silent" : "arriving"} d={d} />
-  );
-  return (
-    <>
-      <svg className={ui.threadsAcross} data-arrived={arrived || undefined} viewBox={`0 0 ${DESKTOP.width} ${DESKTOP.height}`} preserveAspectRatio="none" aria-hidden="true">
-        {sites.map((site, index) => {
-          const y = THREAD_ROWS[index] * DESKTOP.height;
-          return line(site, `M0 ${y} C${DESKTOP.width * 0.48} ${y} ${DESKTOP.width * 0.52} ${DESKTOP.height / 2} ${DESKTOP.width} ${DESKTOP.height / 2}`);
-        })}
-      </svg>
-      <svg className={ui.threadsDown} data-arrived={arrived || undefined} viewBox={`0 0 ${MOBILE.width} ${MOBILE.height}`} preserveAspectRatio="none" aria-hidden="true">
-        {sites.map((site, index) => {
-          const x = THREAD_ROWS[index] * MOBILE.width;
-          return line(site, `M${x} 0 C${x} ${MOBILE.height * 0.6} ${MOBILE.width / 2} ${MOBILE.height * 0.4} ${MOBILE.width / 2} ${MOBILE.height}`);
-        })}
-      </svg>
-    </>
-  );
-}
-
 function Attributes({ site, metrics, period }: { site: Site; metrics: AdminMetrics; period: Period }) {
   const total = metrics.sites[site.id][visitors.id].people[period];
   return (
@@ -174,11 +143,6 @@ function Attributes({ site, metrics, period }: { site: Site; metrics: AdminMetri
       })}
     </div>
   );
-}
-
-/** A path may be longer than its column: it breaks after a slash. */
-function Path({ path }: { path: string }) {
-  return path.split("/").map((part, index) => <Fragment key={index}>{index ? <>/<wbr /></> : null}{part}</Fragment>);
 }
 
 /** One row of numbers. The stage is written beside the first of its rows. */
@@ -412,7 +376,6 @@ export function AdminMetricsPage({ clientId, sample, header, footer }: { clientI
   const metrics = current?.metrics;
   const japan = sample ?? loaded.jp?.metrics;
   const warnings = japan ? warningsFor(japan) : [];
-  const silent = new Set(warnings.map(({ id }) => id));
   const range = metrics ? rangeOf(period, metrics.today, metrics.firstDay) : undefined;
   // Whether the numbers are still coming is the first thing to tell: everything else waits for it.
   const outcome = loading ? (metrics ? "更新中" : "読み込み中") : error ? errors[error.code] : !metrics ? "データなし" : warnings.length ? "要確認" : "更新完了";
@@ -421,6 +384,28 @@ export function AdminMetricsPage({ clientId, sample, header, footer }: { clientI
     <>
     {header}
     <main id="main" className={ui.page}>
+      <section className={ui.hero} aria-labelledby="admin-title">
+        <div className={ui.shell}>
+          <div className={ui.top}>
+            <h1 id="admin-title">Analytics</h1>
+            <Choice legend="対象" name="country" options={[["jp", "国内"], ["all", "全世界"]] as const} value={country} onChange={setCountry} />
+            <div className={ui.outcome} data-state={state}>
+              <div>
+                <div role={error ? "alert" : "status"}><strong>{outcome}</strong>{error?.detail ? <code>{error.detail}</code> : null}</div>
+                {sample ? <p>見本データ</p> : current ? <p>{time.format(current.at)}{state === "attention" && !error ? " 更新完了" : "時点の数字"}</p> : null}
+              </div>
+              {error && !loading ? <button type="button" className={ui.cta} onClick={load}>更新</button> : null}
+            </div>
+            {!sample ? <button type="button" className={ui.leave} onClick={leave}>ログアウト</button> : null}
+          </div>
+          <div className={ui.notes}>
+            {metrics && metrics.firstDay <= MEASUREMENT_FIXED_ON ? <p>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
+            {metrics?.thresholded ? <p>GA4が一部の人数を非表示</p> : null}
+          </div>
+          {metrics ? <Summary metrics={metrics} warnings={warnings} /> : <div className={ui.waiting} />}
+        </div>
+      </section>
+
       <div className={ui.bar}>
         <div className={ui.shell}>
           <Choice legend="期間" name="period" options={periodIds.map((id) => [id, periods[id].label] as const)} value={period} onChange={setPeriod} />
@@ -430,41 +415,6 @@ export function AdminMetricsPage({ clientId, sample, header, footer }: { clientI
           </dl>
         </div>
       </div>
-
-      <section className={ui.hero} aria-labelledby="admin-title">
-        <div className={ui.shell}>
-          <div className={ui.intro}>
-            <h1 id="admin-title">Analytics</h1>
-            <Choice legend="対象" name="country" options={[["jp", "国内"], ["all", "全世界"]] as const} value={country} onChange={setCountry} />
-            <div className={ui.notes}>
-              {range && range.current.start <= MEASUREMENT_FIXED_ON ? <p>{shortDay(MEASUREMENT_FIXED_ON)}以前は自分と自動アクセスを含む</p> : null}
-              {metrics?.thresholded ? <p>GA4が一部の人数を非表示</p> : null}
-              {!sample ? <button type="button" onClick={leave}>ログアウト</button> : null}
-            </div>
-          </div>
-
-          <div className={ui.arrival}>
-            <ul className={ui.sources}>
-              {sites.map((site) => (
-                <li key={site.id} data-site={site.id}>
-                  <a href={metrics ? `#${site.id}` : undefined}>
-                    <span>{site.name}</span>
-                    {metrics ? <b><strong>{metrics.sites[site.id][visitors.id].people[period]}</strong>人</b> : <b aria-hidden="true">–</b>}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <Threads key={metrics ? "arrived" : "waiting"} silent={silent} arrived={Boolean(metrics)} />
-            <div className={ui.outcome} data-state={state}>
-              <div role={error ? "alert" : "status"}><h2>{outcome}</h2>{error?.detail ? <code>{error.detail}</code> : null}</div>
-              {!error && warnings.length ? <ul>{warnings.map(({ id, text }) => <li key={id}>{text}</li>)}</ul> : null}
-              {current?.at ? <p>{time.format(current.at)}{!loading && !error && warnings.length ? " 更新完了" : "時点の数字"}</p> : null}
-              {error && !loading ? <button type="button" className={ui.cta} onClick={load}>更新</button> : null}
-            </div>
-          </div>
-          {sample ? <p className={ui.sample}>見本データ</p> : null}
-        </div>
-      </section>
 
       {metrics ? sites.map((site) => <SiteSection key={site.id} site={site} metrics={metrics} period={period} onPeriod={setPeriod} />) : null}
     </main>
