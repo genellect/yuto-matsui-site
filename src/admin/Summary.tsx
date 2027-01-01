@@ -12,9 +12,9 @@ const TOP_ROWS = 3;
 /** One person must not fill the chart, so its height stands for at least this many. */
 const LEAST_HEIGHT = 5;
 
-/** A path may be longer than its column: it breaks after a slash. */
+/** A path may be longer than its column: it breaks after a slash, but not after the first. */
 export function Path({ path }: { path: string }) {
-  return path.split("/").map((part, index) => <Fragment key={index}>{index ? <>/<wbr /></> : null}{part}</Fragment>);
+  return path.split("/").map((part, index) => <Fragment key={index}>{index ? "/" : null}{index > 1 ? <wbr /> : null}{part}</Fragment>);
 }
 
 /** A number of people, what it was before, and the difference. Shares would turn one person into −25%. */

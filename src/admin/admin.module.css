@@ -109,7 +109,7 @@
 .summary h2 a { display: flex; margin-left: -8px; padding: 0 8px; min-height: 44px; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
 .summary h2 a::before { width: 4px; height: 20px; border-radius: 2px; background: var(--site-ink); content: ""; }
 .summary h2 a::after { margin-left: -2px; color: var(--ink-soft); font-size: 0.9375rem; font-weight: 500; content: "↓" / ""; }
-.summary h2 a:focus-visible { outline-offset: -3px; }
+.page .summary h2 a:focus-visible { outline-offset: -3px; }
 .summary h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 .name p { color: var(--error); font-size: 0.9375rem; font-weight: 650; }
@@ -120,7 +120,7 @@
 .headline { color: var(--ink-soft); font-weight: 500; line-height: 1.1; }
 .headline strong { margin-right: 3px; color: var(--ink); font-size: 3.25rem; font-weight: 670; letter-spacing: -0.055em; }
 /* A site that stopped recording has no number to read, only the lack of one. */
-.headline[data-none] strong { color: var(--ink-soft); font-weight: 500; }
+:is(.headline[data-none] strong, .headline[data-none] + .compared b) { color: var(--ink-soft); font-weight: 500; }
 .compared { color: var(--ink-soft); font-size: 0.875rem; }
 .compared b { display: inline-block; margin-left: 10px; color: var(--ink); font-size: 0.9375rem; font-weight: 670; white-space: nowrap; }
 
